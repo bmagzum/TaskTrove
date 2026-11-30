@@ -12,7 +12,6 @@ export interface MainNavItem {
   href: string
   comingSoon?: boolean
   featureName?: string
-  proOnly?: boolean
 }
 
 export interface MainNavItemsConfig {

@@ -169,11 +169,7 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
               return (
                 <SidebarMenuItem key={item.id}>
                   {item.comingSoon ? (
-                    <ComingSoonWrapper
-                      disabled={true}
-                      featureName={item.featureName || item.label}
-                      proOnly={item.proOnly}
-                    >
+                    <ComingSoonWrapper disabled={true} featureName={item.featureName || item.label}>
                       {maybeDroppableButton}
                     </ComingSoonWrapper>
                   ) : (

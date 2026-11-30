@@ -26,7 +26,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ProBadge } from "@/components/ui/custom/pro-badge"
 import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import {
   Dialog,
@@ -442,7 +441,6 @@ export function SchedulerJobsFormBase({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium">{row.title}</span>
-                            {row.proOnly && <ProBadge />}
                             <Popover>
                               <PopoverTrigger asChild>
                                 <Button
