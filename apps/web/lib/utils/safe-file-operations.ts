@@ -7,6 +7,7 @@ import { log } from "./logger"
 import { DataFile, DataFileSchema, UserFile, UserFileSchema } from "@tasktrove/types/data-file"
 import { DataFileSerializationSchema } from "@tasktrove/types/data-file"
 import { DEFAULT_DATA_FILE_PATH, DEFAULT_DATA_DIR, DEFAULT_AVATAR_DIR } from "@tasktrove/constants"
+import tutorialData from "@/lib/constants/tutorial-data.json"
 
 // Create a mutex instance to synchronize all file read/write operations
 const fileOperationsMutex = new Mutex()
@@ -22,11 +23,44 @@ const fileOperationsMutex = new Mutex()
 export async function safeReadDataFile({
   filePath = DEFAULT_DATA_FILE_PATH,
 }: { filePath?: string } = {}): Promise<DataFile | undefined> {
-  return safeReadJsonFile({
+  const existing = await safeReadJsonFile({
     filePath,
     schema: DataFileSchema,
     // No defaultValue - data files return undefined on failure
   })
+
+  if (existing !== undefined) {
+    return existing
+  }
+
+  // If the default local data.json does not exist yet on disk, auto-create it
+  // with valid initial data so API writes (like completing a task) never fail on first run.
+  if (filePath === DEFAULT_DATA_FILE_PATH && process.env.NODE_ENV !== "test") {
+    try {
+      await fs.access(filePath)
+    } catch (error) {
+      const isMissing =
+        typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT"
+      if (isMissing) {
+        await fileOperationsMutex.runExclusive(async () => {
+          try {
+            await fs.access(filePath)
+          } catch {
+            await fs.mkdir(path.dirname(filePath), { recursive: true })
+            await fs.writeFile(filePath, JSON.stringify(tutorialData, null, 2), "utf-8")
+            log.info(`Auto-created missing data file at ${filePath}`)
+          }
+        })
+
+        return safeReadJsonFile({
+          filePath,
+          schema: DataFileSchema,
+        })
+      }
+    }
+  }
+
+  return undefined
 }
 
 /**

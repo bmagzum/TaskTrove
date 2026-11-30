@@ -1,4 +1,5 @@
 import { promises as fs } from "fs"
+import path from "path"
 import { DEFAULT_DATA_FILE_PATH } from "@tasktrove/constants"
 import { checkDataFile } from "@/lib/startup-checks"
 import tutorialData from "@/lib/constants/tutorial-data.json"
@@ -17,6 +18,7 @@ export async function writeInitialDataFileWithData(
   data: Json,
   filePath: string = DEFAULT_DATA_FILE_PATH,
 ): Promise<void> {
+  await fs.mkdir(path.dirname(filePath), { recursive: true })
   await fs.writeFile(filePath, JSON.stringify(data, null, 2))
   log.info(`Data file initialized successfully at ${filePath}`)
 }
