@@ -58,6 +58,7 @@ const ICON_MAP = {
   inbox: Inbox,
   today: Calendar,
   upcoming: Clock,
+  calendar: Calendar,
   completed: CheckSquare,
   lastViewed: Home,
 } as const

@@ -47,6 +47,13 @@ export function getMainNavItems({ taskCountsData, t }: MainNavItemsConfig): Main
       href: "/upcoming",
     },
     {
+      id: "calendar",
+      label: t("common:mainNav.calendar", "Calendar"),
+      icon: <Calendar className="h-4 w-4" />,
+      count: taskCountsData.calendar || 0,
+      href: "/calendar",
+    },
+    {
       id: "all",
       label: t("common:mainNav.allTasks", "All Tasks"),
       icon: <ListTodo className="h-4 w-4" />,

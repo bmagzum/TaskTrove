@@ -179,11 +179,11 @@ describe("SidebarNav", () => {
     expect(screen.getByText("Inbox")).toBeInTheDocument()
     expect(screen.getByText("Today")).toBeInTheDocument()
     expect(screen.getByText("Upcoming")).toBeInTheDocument()
+    expect(screen.getByText("Calendar")).toBeInTheDocument()
     expect(screen.getByText("Completed")).toBeInTheDocument()
 
     // Hidden items should not appear in the streamlined sidebar
     expect(screen.queryByText("Habits")).not.toBeInTheDocument()
-    expect(screen.queryByText("Calendar")).not.toBeInTheDocument()
     expect(screen.queryByText("Recent")).not.toBeInTheDocument()
 
     // Check for collapsible section titles

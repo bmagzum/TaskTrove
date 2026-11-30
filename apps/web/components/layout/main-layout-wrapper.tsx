@@ -132,7 +132,7 @@ function SidebarNavigationAutoCloser({ pathname }: { pathname: string | null }) 
   return null
 }
 
-const DISABLED_ROUTES = new Set(["/habits", "/calendar", "/analytics", "/recent"])
+const DISABLED_ROUTES = new Set(["/habits", "/analytics", "/recent"])
 
 export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   // Navigation and theme

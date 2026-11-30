@@ -216,13 +216,16 @@ describe("ViewOptionsContent", () => {
     expect(screen.getByText("View Options")).toBeInTheDocument()
   })
 
-  it("renders display options section without view mode switcher", () => {
+  it("renders view mode switcher (List, Kanban, Calendar) and display options", () => {
     renderWithJotai(<ViewOptionsContent />)
 
+    expect(screen.getByText("View Mode")).toBeInTheDocument()
     expect(screen.getByText("Display Options")).toBeInTheDocument()
-    expect(screen.queryByText("View Mode")).not.toBeInTheDocument()
-    expect(screen.queryByText("Kanban")).not.toBeInTheDocument()
-    expect(screen.queryByText("Calendar")).not.toBeInTheDocument()
+    expect(screen.getByText("List")).toBeInTheDocument()
+    expect(screen.getByText("Kanban")).toBeInTheDocument()
+    expect(screen.getByText("Calendar")).toBeInTheDocument()
+    expect(screen.queryByText("Table")).not.toBeInTheDocument()
+    expect(screen.queryByText("Stats")).not.toBeInTheDocument()
   })
 
   it("renders display options switches", () => {
