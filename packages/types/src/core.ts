@@ -81,11 +81,24 @@ export const UserSchema = z.object({
 });
 
 /**
+ * Schema for task grouping options in list views
+ */
+export const TaskGroupBySchema = z.enum([
+  "none",
+  "project",
+  "priority",
+  "dueDate",
+  "label",
+]);
+
+/**
  * Schema for view state configuration
  */
 export const ViewStateSchema = z.object({
   /** Current view mode */
   viewMode: z.enum(["list", "kanban", "calendar", "table", "stats"]),
+  /** Field to group tasks by in list views */
+  groupBy: TaskGroupBySchema.optional(),
   /** Field to sort by */
   sortBy: z.string(),
   /** Sort direction */
@@ -277,6 +290,7 @@ export const ScheduledNotificationSetSchema = z.set(
 export type Subtask = z.infer<typeof SubtaskSchema>;
 export type TaskComment = z.infer<typeof TaskCommentSchema>;
 export type User = z.infer<typeof UserSchema>;
+export type TaskGroupBy = z.infer<typeof TaskGroupBySchema>;
 export type ViewState = z.infer<typeof ViewStateSchema>;
 export type ViewStates = z.infer<typeof ViewStatesSchema>;
 export type GlobalViewOptions = z.infer<typeof GlobalViewOptionsSchema>;

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { useSetAtom, useAtomValue } from "jotai"
 // TaskItem is now used internally by VirtualizedTaskList
@@ -24,8 +24,9 @@ import { createProjectSlug } from "@tasktrove/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ColorPicker } from "@/components/ui/custom/color-picker"
-import { X } from "lucide-react"
+import { X, ChevronDown } from "lucide-react"
 import { log } from "@/lib/utils/logger"
+import { groupTasks } from "@/lib/utils/task-grouping"
 import { VirtualizedTaskList } from "./virtualized-task-list"
 import { ProjectSectionDebugBadge } from "@/components/debug"
 import { ViewEmptyState } from "./view-empty-state"
@@ -109,6 +110,25 @@ export function ProjectSectionsView({
 
   // Extract view state
   const { compactView } = currentViewState
+  const groupBy = currentViewState.groupBy ?? "none"
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+
+  const groupedTasks = useMemo(
+    () => groupTasks(tasks, groupBy, allProjects, allLabels),
+    [tasks, groupBy, allProjects, allLabels],
+  )
+
+  const toggleGroupCollapsed = (groupId: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(groupId)) {
+        next.delete(groupId)
+      } else {
+        next.add(groupId)
+      }
+      return next
+    })
+  }
 
   // Get sorted task IDs for flat list view (when supportsSections is false)
   const sortedFlatTaskIds = tasks.map((task: Task) => task.id)
@@ -279,6 +299,82 @@ export function ProjectSectionsView({
 
   // Render content component for both sectioned and non-sectioned views
   const renderContent = () => {
+    // When TickTick-style grouping is active, render collapsible task groups
+    if (groupBy !== "none") {
+      const currentLabel =
+        routeContext.routeType === "label"
+          ? allLabels.find((label) => label.id === routeContext.viewId)
+          : undefined
+
+      return (
+        <div className="flex justify-center">
+          <div className="w-full max-w-screen-2xl">
+            <SelectionToolbar />
+
+            {showToolbar && (
+              <ProjectViewToolbar className="bg-primary-soft" extraActions={toolbarExtraActions} />
+            )}
+
+            {groupedTasks.length === 0 ? (
+              <ViewEmptyState
+                viewId={routeContext.viewId}
+                projectName={project?.name}
+                labelName={currentLabel?.name}
+                className="py-16"
+              />
+            ) : (
+              <div className="space-y-4" data-testid="grouped-task-list">
+                {groupedTasks.map((group) => {
+                  const isCollapsed = collapsedGroups.has(group.id)
+                  return (
+                    <div
+                      key={group.id}
+                      data-testid={`task-group-${group.id}`}
+                      className="w-full rounded-xl border border-border bg-card shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleGroupCollapsed(group.id)}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left cursor-pointer hover:bg-accent/40 rounded-t-xl transition-colors"
+                        aria-expanded={!isCollapsed}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <ChevronDown
+                            className={`h-4 w-4 text-muted-foreground transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
+                          />
+                          {group.color && (
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: group.color }}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="text-sm font-medium text-foreground">{group.title}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">{group.tasks.length}</span>
+                      </button>
+
+                      {!isCollapsed && (
+                        <div className="border-t border-border py-2">
+                          <VirtualizedTaskList
+                            tasks={group.tasks}
+                            variant={compactView ? "compact" : "default"}
+                            sortedTaskIds={group.tasks.map((task: Task) => task.id)}
+                            enableDropTargets={false}
+                            compactTitleEditable={compactView}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )
+    }
+
     // When supportsSections is false, always render as a flat list
     if (!supportsSections) {
       if (shouldShowProjectPseudoSections) {

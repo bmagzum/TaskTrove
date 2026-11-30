@@ -221,6 +221,8 @@ describe("ViewOptionsContent", () => {
 
     expect(screen.getByText("View Mode")).toBeInTheDocument()
     expect(screen.getByText("Display Options")).toBeInTheDocument()
+    expect(screen.queryByText("Group By")).not.toBeInTheDocument()
+    expect(screen.queryByText("Sort By")).not.toBeInTheDocument()
     expect(screen.getByText("List")).toBeInTheDocument()
     expect(screen.getByText("Kanban")).toBeInTheDocument()
     expect(screen.getByText("Calendar")).toBeInTheDocument()

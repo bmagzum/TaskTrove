@@ -127,7 +127,7 @@ export function migrateViewStates(data: unknown): ViewStates {
       // Safely extract valid fields from the old ViewState
       if (typeof viewState === "object" && viewState !== null) {
         for (const [key, value] of Object.entries(viewState)) {
-          if (key in DEFAULT_VIEW_STATE) {
+          if (key in DEFAULT_VIEW_STATE || key === "groupBy") {
             // Type-safe field preservation with explicit checks
             if (
               key === "viewMode" &&
@@ -138,6 +138,15 @@ export function migrateViewStates(data: unknown): ViewStates {
                 value === "stats")
             ) {
               preservedFields.viewMode = value;
+            } else if (
+              key === "groupBy" &&
+              (value === "none" ||
+                value === "project" ||
+                value === "priority" ||
+                value === "dueDate" ||
+                value === "label")
+            ) {
+              preservedFields.groupBy = value;
             } else if (
               key === "sortDirection" &&
               (value === "asc" || value === "desc")

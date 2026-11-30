@@ -9,6 +9,7 @@ import { TaskFilterControls } from "./task-filter-controls"
 import { TaskFilterBadges } from "./task-filter-badges"
 import { TaskSearchInput } from "./task-search-input"
 import { TaskSortControls } from "./task-sort-controls"
+import { TaskGroupControls } from "./task-group-controls"
 import {
   openQuickAddAtom,
   openSectionDialogAtom,
@@ -67,6 +68,7 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <TaskFilterControls />
           <TaskSortControls />
+          <TaskGroupControls />
           <TaskSearchInput />
         </div>
         <div className="flex items-center gap-2 shrink-0 mr-2">
