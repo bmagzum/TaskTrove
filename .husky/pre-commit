@@ -175,4 +175,8 @@ trap cleanup EXIT
 trap handle_signal INT TERM
 
 npx lint-staged
-pnpm check
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm typecheck && pnpm lint
+else
+  npx --yes pnpm@10.18.1 typecheck && npx --yes pnpm@10.18.1 lint
+fi
