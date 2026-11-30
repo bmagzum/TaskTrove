@@ -35,7 +35,7 @@ describe("sidebar-view-drop-logic", () => {
     })
 
     expect(isSidebarViewDropId("all")).toBe(false)
-    expect(isSidebarViewDropId("calendar")).toBe(false)
+    expect(isSidebarViewDropId("calendar")).toBe(true)
     expect(isSidebarViewDropId("habits")).toBe(false)
     expect(isSidebarViewDropId(null)).toBe(false)
   })
@@ -120,6 +120,33 @@ describe("sidebar-view-drop-logic", () => {
       TASK_ID,
       makeTask({ dueDate: new Date(2026, 0, 2, 9, 0) }),
       "upcoming",
+      now,
+    )
+
+    expect(update).toBeNull()
+  })
+
+  it("schedules undated task for today when dropping on calendar", () => {
+    const now = new Date(2025, 11, 31, 9, 0)
+    const update = getSidebarViewDropUpdate(
+      TASK_ID,
+      makeTask({ dueDate: undefined }),
+      "calendar",
+      now,
+    )
+
+    expect(update).toEqual({
+      id: TASK_ID,
+      dueDate: new Date(2025, 11, 31),
+    })
+  })
+
+  it("returns null when task already has a due date and is dropped on calendar", () => {
+    const now = new Date(2025, 11, 31, 9, 0)
+    const update = getSidebarViewDropUpdate(
+      TASK_ID,
+      makeTask({ dueDate: new Date(2026, 0, 2, 9, 0) }),
+      "calendar",
       now,
     )
 

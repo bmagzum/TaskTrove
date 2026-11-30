@@ -78,7 +78,6 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
   )
 
   const isKanbanDisabled = () => routeContext.routeType !== "project"
-  const isCalendarDisabled = () => viewConfig.calendarDisabled
   const isShowCompletedDisabled = () => viewConfig.showCompletedDisabled
 
   const getViewModeIcon = (mode: "list" | "kanban" | "calendar") => {
@@ -172,12 +171,10 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
           <TooltipProvider delayDuration={150} skipDelayDuration={300}>
             <ButtonGroup className="w-full flex-nowrap overflow-hidden">
               {viewModeOptions.map(({ mode, label }) => {
-                const disabled =
-                  (mode === "kanban" && isKanbanDisabled()) ||
-                  (mode === "calendar" && isCalendarDisabled())
+                const disabled = mode === "kanban" && isKanbanDisabled()
                 const isExpanded = hoveredViewMode === mode
                 const flexGrowValue = hoveredViewMode ? (isExpanded ? 2.8 : 0.55) : 1
-                const showKanbanTooltip = disabled && mode === "kanban"
+                const showKanbanTooltip = disabled
 
                 const button = (
                   <Button
@@ -238,7 +235,10 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
                     <Tooltip key={mode} delayDuration={150}>
                       <TooltipTrigger asChild>{button}</TooltipTrigger>
                       <TooltipContent side="bottom" align="center">
-                        {t("viewOptions.viewMode.kanbanTooltip", "Only available for projects")}
+                        {t(
+                          "viewOptions.viewMode.kanbanTooltip",
+                          "Kanban is only available on Projects",
+                        )}
                       </TooltipContent>
                     </Tooltip>
                   )

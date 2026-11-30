@@ -150,7 +150,7 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
                 </SidebarMenuButton>
               ) : (
                 <SidebarMenuButton asChild isActive={pathname === item.href}>
-                  <Link href={item.href}>
+                  <Link href={item.href} draggable={false}>
                     {item.icon}
                     <span>{item.label}</span>
                     {item.count !== undefined && <SidebarMenuBadge>{item.count}</SidebarMenuBadge>}

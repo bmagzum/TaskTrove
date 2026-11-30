@@ -3,7 +3,13 @@ import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
 import type { Task } from "@tasktrove/types/core"
 import type { TaskId } from "@tasktrove/types/id"
 
-export const SIDEBAR_VIEW_DROP_IDS = ["inbox", "today", "upcoming", "completed"] as const
+export const SIDEBAR_VIEW_DROP_IDS = [
+  "inbox",
+  "today",
+  "upcoming",
+  "calendar",
+  "completed",
+] as const
 
 export type SidebarViewDropId = (typeof SIDEBAR_VIEW_DROP_IDS)[number]
 
@@ -86,6 +92,14 @@ export const getSidebarViewDropUpdate = (
         id: taskId,
         dueDate: getViewTargetDate(viewId, today) ?? today,
       }
+    case "calendar":
+      if (normalizedDueDate) {
+        return null
+      }
+      return {
+        id: taskId,
+        dueDate: today,
+      }
   }
 }
 
@@ -97,6 +111,8 @@ export const getSidebarViewDropSuccessMessage = (viewId: SidebarViewDropId, coun
       return count === 1 ? "Task due today" : `${count} tasks due today`
     case "upcoming":
       return count === 1 ? "Task scheduled for tomorrow" : `${count} tasks scheduled for tomorrow`
+    case "calendar":
+      return count === 1 ? "Task scheduled on Calendar" : `${count} tasks scheduled on Calendar`
     case "completed":
       return count === 1 ? "Task marked completed" : `${count} tasks marked completed`
   }
@@ -110,6 +126,10 @@ export const getSidebarViewDropNoChangeMessage = (viewId: SidebarViewDropId, cou
       return count === 1 ? "Task already due today" : "All tasks already due today"
     case "upcoming":
       return count === 1 ? "Task already in Upcoming" : "All tasks already in Upcoming"
+    case "calendar":
+      return count === 1
+        ? "Task already scheduled on Calendar"
+        : "All tasks already scheduled on Calendar"
     case "completed":
       return count === 1 ? "Task already completed" : "All tasks already completed"
   }
