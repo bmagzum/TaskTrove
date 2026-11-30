@@ -23,10 +23,6 @@ vi.mock("./settings-forms/general-form", () => ({
   GeneralForm: () => <div data-testid="general-form">General Form</div>,
 }))
 
-vi.mock("./settings-forms/scheduler-form", () => ({
-  SchedulerJobsForm: () => <div data-testid="scheduler-form">Scheduler Form</div>,
-}))
-
 // Note: Atom mocks are now centralized in test-utils/atoms-mocks.ts
 
 describe("SettingsDialog", () => {
@@ -87,6 +83,12 @@ describe("SettingsDialog", () => {
     expect(screen.getByRole("button", { name: /general/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /notifications/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /data/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /appearance/i })).toBeInTheDocument()
+
+    // Non-single-user/admin categories should be hidden
+    expect(screen.queryByRole("button", { name: /scheduler/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /productivity/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /user management/i })).not.toBeInTheDocument()
   })
 
   it("does not render when closed", () => {
@@ -233,5 +235,11 @@ describe("SettingsDialog", () => {
     expect(screen.getByRole("button", { name: /general/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /notifications/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /data/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /appearance/i })).toBeInTheDocument()
+
+    // Non-single-user/admin categories should be hidden
+    expect(screen.queryByRole("button", { name: /scheduler/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /productivity/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /user management/i })).not.toBeInTheDocument()
   })
 })

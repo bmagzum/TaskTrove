@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useCallback, useRef } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useAtom, useSetAtom } from "jotai"
 // Most icons are no longer needed thanks to our atoms!
 // DragDropContext no longer needed with pragmatic-drag-and-drop
@@ -131,9 +131,12 @@ function SidebarNavigationAutoCloser({ pathname }: { pathname: string | null }) 
   return null
 }
 
+const DISABLED_ROUTES = new Set(["/habits", "/calendar", "/analytics", "/recent"])
+
 export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   // Navigation and theme
   const pathname = usePathname()
+  const router = useRouter()
   const { theme, setTheme } = useTheme()
 
   // Global keyboard manager - handles all keyboard shortcuts
@@ -175,6 +178,13 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   // View state atoms
   const setCurrentView = useSetAtom(currentViewAtom)
 
+  // Redirect disabled routes cleanly back to Inbox
+  useEffect(() => {
+    if (pathname && DISABLED_ROUTES.has(pathname)) {
+      router.replace("/inbox")
+    }
+  }, [pathname, router])
+
   // Sync pathname with our route context atom
   useEffect(() => {
     setPathname(pathname)
@@ -182,7 +192,12 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
 
   // Persist last viewed route for "Last Viewed" start view
   useEffect(() => {
-    if (!pathname || pathname === "/" || routeContext.viewId === "not-found") {
+    if (
+      !pathname ||
+      pathname === "/" ||
+      DISABLED_ROUTES.has(pathname) ||
+      routeContext.viewId === "not-found"
+    ) {
       return
     }
 

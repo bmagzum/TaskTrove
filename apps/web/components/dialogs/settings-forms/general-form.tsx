@@ -33,8 +33,6 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  History,
-  Repeat,
 } from "lucide-react"
 import { useTranslation } from "@tasktrove/i18n"
 import { languages, type Language, isValidLanguage } from "@/lib/i18n/settings"
@@ -60,9 +58,6 @@ const ICON_MAP = {
   inbox: Inbox,
   today: Calendar,
   upcoming: Clock,
-  habits: Repeat,
-  calendar: Calendar,
-  recent: History,
   completed: CheckSquare,
   lastViewed: Home,
 } as const

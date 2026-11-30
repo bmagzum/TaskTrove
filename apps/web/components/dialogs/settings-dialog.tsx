@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { Database, X, Bell, Settings, Menu, Palette, Clock, Users, Trophy } from "lucide-react"
+import { Database, X, Bell, Settings, Menu, Palette } from "lucide-react"
 // Future icons (not used yet):
 // import { Link, Target, Code } from "lucide-react"
 import { showSettingsDialogAtom, closeSettingsDialogAtom } from "@tasktrove/atoms/ui/dialogs"
@@ -22,9 +22,6 @@ import { DataForm } from "@/components/dialogs/settings-forms/data-form"
 import { NotificationsForm } from "@/components/dialogs/settings-forms/notifications-form"
 import { GeneralForm } from "@/components/dialogs/settings-forms/general-form"
 import { AppearanceForm } from "@/components/dialogs/settings-forms/appearance-form"
-import { SchedulerJobsForm } from "@/components/dialogs/settings-forms/scheduler-form"
-import { ProductivityForm } from "@/components/dialogs/settings-forms/productivity-form"
-import { UserManagementForm } from "@/components/dialogs/settings-forms/user-management-form"
 // import { ApiForm } from "./settings-forms/api-form"
 
 // Settings category configuration
@@ -33,7 +30,6 @@ interface SettingsCategory {
   title: string
   icon: React.ComponentType<{ className?: string }>
   description: string
-  adminOnly?: boolean
 }
 
 function SettingsContent() {
@@ -82,43 +78,11 @@ function SettingsContent() {
         "Themes, colors, and visual preferences",
       ),
     },
-    {
-      id: "scheduler",
-      title: t("settings.categories.scheduler.title", "Scheduler"),
-      icon: Clock,
-      description: t(
-        "settings.categories.scheduler.description",
-        "Review periodic background jobs",
-      ),
-      adminOnly: true,
-    },
   ]
 
-  // Conditionally add Pro-only categories when available via atoms
-  if (isValidCategory("productivity")) {
-    settingsCategories.push({
-      id: "productivity",
-      title: t("settings.categories.productivity.title", "Productivity"),
-      icon: Trophy,
-      description: t(
-        "settings.categories.productivity.description",
-        "Rewards, gamification, and productivity features",
-      ),
-    })
-  }
-
-  if (isValidCategory("users")) {
-    settingsCategories.push({
-      id: "users",
-      title: t("settings.categories.users.title", "User Management"),
-      icon: Users,
-      description: t("settings.categories.users.description", "Manage users and permissions"),
-      adminOnly: true,
-    })
-  }
-
   // Get active category info
-  const activeCategoryInfo = settingsCategories.find((cat) => cat.id === activeCategory)
+  const activeCategoryInfo =
+    settingsCategories.find((cat) => cat.id === activeCategory) ?? settingsCategories[0]
 
   const renderCategoryContent = () => {
     switch (activeCategory) {
@@ -130,16 +94,8 @@ function SettingsContent() {
         return <NotificationsForm />
       case "appearance":
         return <AppearanceForm />
-      case "scheduler":
-        return <SchedulerJobsForm />
-      case "productivity":
-        return <ProductivityForm />
-      case "users":
-        return <UserManagementForm />
-      // case "api":
-      //   return <ApiForm />
       default:
-        return null
+        return <GeneralForm />
     }
   }
 
