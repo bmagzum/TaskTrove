@@ -3,12 +3,24 @@
 import { useEffect, useMemo, useState } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useRouter } from "next/navigation"
-import { CheckCircle, Calendar, Timer } from "lucide-react"
+import { CheckCircle, Calendar, Timer, CircleStop } from "lucide-react"
 import { taskListForViewAtom } from "@tasktrove/atoms/ui/task-counts"
-import { completedTasksTodayAtom } from "@tasktrove/atoms/core/tasks"
+import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
+import { completedTasksTodayAtom, taskAtoms, updateTaskAtom } from "@tasktrove/atoms/core/tasks"
 import { getViewStateAtom } from "@tasktrove/atoms/ui/views"
 import { showPomodoroAtom } from "@tasktrove/atoms/ui/dialogs"
-import { pomodoroTimerAtom } from "@tasktrove/atoms/ui/pomodoro"
+import {
+  pomodoroTimerAtom,
+  pausePomodoroAtom,
+  resetPomodoroAtom,
+} from "@tasktrove/atoms/ui/pomodoro"
+import { toast } from "@/lib/toast"
+import {
+  buildTimerTaskUpdate,
+  clampMinLogMinutes,
+  formatLoggedDuration,
+  timerMinLogMinutesAtom,
+} from "@/lib/utils/timer-session-logger"
 import type { ViewId } from "@tasktrove/types/id"
 import { ContentPopover } from "@/components/ui/content-popover"
 import { Button } from "@/components/ui/button"
@@ -90,9 +102,20 @@ function TaskListContent({
 function PomodoroFooterTrigger() {
   const pomodoro = useAtomValue(pomodoroTimerAtom)
   const setShowPomodoro = useSetAtom(showPomodoroAtom)
+  const pausePomodoro = useSetAtom(pausePomodoroAtom)
+  const resetPomodoro = useSetAtom(resetPomodoroAtom)
+  const taskById = useAtomValue(taskAtoms.derived.taskById)
+  const settings = useAtomValue(settingsAtom)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const updateTask = useSetAtom(updateTaskAtom)
+  const storedMinMinutes = useAtomValue(timerMinLogMinutesAtom)
+  const minMinutes = clampMinLogMinutes(storedMinMinutes)
   const [now, setNow] = useState(() => Date.now())
 
   const isRunning = pomodoro.isRunning
+  const isStopwatch = pomodoro.sessionType === "stopwatch"
+  const isLoggableMode = pomodoro.sessionType === "work" || isStopwatch
+  const hasElapsedOrRunning = isRunning || pomodoro.elapsedTime > 0
 
   useEffect(() => {
     if (!isRunning) return
@@ -101,10 +124,27 @@ function PomodoroFooterTrigger() {
     return () => window.clearInterval(interval)
   }, [isRunning])
 
-  const getCountdownLabel = () => {
-    if (!pomodoro.isRunning && pomodoro.elapsedTime === 0) {
+  const elapsedMs =
+    pomodoro.isRunning && pomodoro.startTime
+      ? pomodoro.elapsedTime + Math.max(0, now - pomodoro.startTime)
+      : pomodoro.elapsedTime
+
+  const getClockLabel = () => {
+    if (!hasElapsedOrRunning) {
       return "Pomodoro"
     }
+
+    if (isStopwatch) {
+      const totalSeconds = Math.floor(Math.max(0, elapsedMs) / 1000)
+      const hours = Math.floor(totalSeconds / 3600)
+      const minutes = Math.floor((totalSeconds % 3600) / 60)
+      const seconds = totalSeconds % 60
+      if (hours > 0) {
+        return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+      }
+      return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+    }
+
     const durationMin =
       pomodoro.sessionType === "work"
         ? pomodoro.workDuration
@@ -112,30 +152,77 @@ function PomodoroFooterTrigger() {
           ? pomodoro.shortBreakDuration
           : pomodoro.longBreakDuration
     const totalMs = durationMin * 60 * 1000
-    const elapsedMs =
-      pomodoro.isRunning && pomodoro.startTime
-        ? pomodoro.elapsedTime + Math.max(0, now - pomodoro.startTime)
-        : pomodoro.elapsedTime
     const remainingSec = Math.ceil(Math.max(0, totalMs - elapsedMs) / 1000)
     const minutes = Math.floor(remainingSec / 60)
     const seconds = remainingSec % 60
     return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
   }
 
+  const handleInlineStopAndLog = () => {
+    const linkedTask = pomodoro.taskId ? taskById.get(pomodoro.taskId) : undefined
+    if (!linkedTask) {
+      pausePomodoro()
+      setShowPomodoro(true)
+      toast.info("Please select a task first to log this session to Calendar")
+      return
+    }
+    const durationSeconds = elapsedMs / 1000
+    const endedAt = new Date()
+    const startedAt = new Date(endedAt.getTime() - Math.max(0, elapsedMs))
+    const result = buildTimerTaskUpdate({
+      task: linkedTask,
+      startedAt,
+      endedAt,
+      durationSeconds,
+      minMinutes,
+      source: isStopwatch ? "stopwatch" : "pomodoro",
+      use24HourTime,
+    })
+    if (result.skipped) {
+      toast.info(`Session under ${result.minMinutes} min minimum — not logged to Calendar`)
+    } else {
+      void updateTask({ updateRequest: result.updateRequest })
+      const modeLabel = isStopwatch ? "Timer" : "Pomodoro"
+      toast.success(
+        `Logged ${formatLoggedDuration(result.loggedSeconds)} ${modeLabel} (${result.timeSpanLabel})`,
+      )
+    }
+    resetPomodoro()
+  }
+
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => setShowPomodoro(true)}
-      aria-label="Open Pomodoro Timer"
-      title="Open Pomodoro Timer (Ctrl/Cmd + Shift + P)"
-      className="flex items-center gap-1.5 h-auto px-2 py-1 hover:bg-transparent hover:text-foreground text-muted-foreground cursor-pointer"
-    >
-      <Timer className={isRunning ? "size-4 text-primary" : "size-4"} />
-      <span className={isRunning ? "font-mono font-medium text-foreground" : "text-xs font-medium"}>
-        {getCountdownLabel()}
-      </span>
-    </Button>
+    <div className="flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setShowPomodoro(true)}
+        aria-label="Open Pomodoro Timer"
+        title="Open Pomodoro Timer (Ctrl/Cmd + Shift + P)"
+        className="flex items-center gap-1.5 h-auto px-2 py-1 hover:bg-transparent hover:text-foreground text-muted-foreground cursor-pointer"
+      >
+        <Timer className={isRunning ? "size-4 text-primary" : "size-4"} />
+        <span
+          className={
+            hasElapsedOrRunning ? "font-mono font-medium text-foreground" : "text-xs font-medium"
+          }
+        >
+          {getClockLabel()}
+        </span>
+      </Button>
+
+      {isLoggableMode && hasElapsedOrRunning && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleInlineStopAndLog}
+          aria-label="Stop & Log to Calendar"
+          title="Stop & Log to Calendar"
+          className="h-6 w-6 text-muted-foreground hover:text-red-600 cursor-pointer"
+        >
+          <CircleStop className="size-3.5" />
+        </Button>
+      )}
+    </div>
   )
 }
 

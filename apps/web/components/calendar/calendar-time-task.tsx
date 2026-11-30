@@ -3,8 +3,10 @@
 import { useCallback, useMemo } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { format } from "date-fns"
-import type { Task } from "@tasktrove/types/core"
-import { taskAtoms } from "@tasktrove/atoms/core/tasks"
+import { Clock, Pencil } from "lucide-react"
+import type { Task, TaskTimeLog } from "@tasktrove/types/core"
+import { taskAtoms, toggleTaskAtom } from "@tasktrove/atoms/core/tasks"
+import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
 import {
   hoveredTaskIdAtom,
   selectedTaskIdAtom,
@@ -31,9 +33,17 @@ import {
   toMinutesFromMidnight,
 } from "@/lib/calendar/time-grid"
 import { useTimeBlockResize, type TimeRangeMinutes } from "@/lib/calendar/use-time-block-resize"
+import {
+  buildUpdateTimeLogRequest,
+  formatLoggedDuration,
+  minutesToTimeString,
+  timeStringToMinutes,
+} from "@/lib/utils/timer-session-logger"
 
 interface CalendarTimeTaskProps {
   task: Task
+  timeLog?: TaskTimeLog
+  onEditTimeLog?: (task: Task, timeLog: TaskTimeLog) => void
   date: Date
   dayKey: string
   top: number
@@ -48,6 +58,8 @@ interface CalendarTimeTaskProps {
 
 export function CalendarTimeTask({
   task,
+  timeLog,
+  onEditTimeLog,
   date,
   dayKey,
   top,
@@ -60,7 +72,9 @@ export function CalendarTimeTask({
   getRangeTaskIds,
 }: CalendarTimeTaskProps) {
   const updateTask = useSetAtom(taskAtoms.actions.updateTask)
+  const toggleTask = useSetAtom(toggleTaskAtom)
   const toggleTaskPanel = useSetAtom(toggleTaskPanelWithViewStateAtom)
+  const isLoggedBlock = Boolean(timeLog)
   const settings = useAtomValue(settingsAtom)
   const selectedTaskId = useAtomValue(selectedTaskIdAtom)
   const selectedTasks = useAtomValue(selectedTasksAtom)
@@ -72,14 +86,23 @@ export function CalendarTimeTask({
   const handleMultiSelectClick = useTaskMultiSelectClick()
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
 
-  const startMinutes = useMemo(() => toMinutesFromMidnight(task.dueTime) ?? 0, [task.dueTime])
+  const startMinutes = useMemo(() => {
+    if (timeLog) {
+      return timeStringToMinutes(timeLog.startTime) ?? 0
+    }
+    return toMinutesFromMidnight(task.dueTime) ?? 0
+  }, [task.dueTime, timeLog])
 
   const durationMinutes = useMemo(() => {
+    if (timeLog) {
+      return Math.max(1, timeLog.durationSeconds / 60)
+    }
     const baseMinutes = task.estimation
       ? Math.max(0, task.estimation / 60)
       : DEFAULT_TASK_DURATION / 60
     return baseMinutes
-  }, [task.estimation])
+  }, [task.estimation, timeLog])
+
   const baseRange = useMemo<TimeRangeMinutes>(
     () => ({
       startMinutes: top / PIXELS_PER_MINUTE,
@@ -91,7 +114,7 @@ export function CalendarTimeTask({
   const resizeState = useTimeBlockResize({
     range: baseRange,
     pixelsPerMinute: PIXELS_PER_MINUTE,
-    minMinutes: MINUTES_PER_SUBSLOT,
+    minMinutes: timeLog ? 1 : MINUTES_PER_SUBSLOT,
     maxMinutes: MINUTES_PER_DAY,
     onResizeStart: () => {
       setResizingTaskId(task.id)
@@ -101,8 +124,22 @@ export function CalendarTimeTask({
     },
     onCommit: (finalRange) => {
       const finalStart = finalRange.startMinutes
-      const finalDuration = finalRange.endMinutes - finalRange.startMinutes
+      const finalEnd = finalRange.endMinutes
+      const finalDuration = finalEnd - finalStart
       if (finalStart === startMinutes && finalDuration === durationMinutes) return
+
+      if (timeLog) {
+        const clampedEnd = Math.min(23 * 60 + 59, Math.max(finalStart + 1, finalEnd))
+        const updateRequest = buildUpdateTimeLogRequest(task, {
+          ...timeLog,
+          date: dayKey,
+          startTime: minutesToTimeString(finalStart),
+          endTime: minutesToTimeString(clampedEnd),
+          durationSeconds: Math.max(60, Math.round((clampedEnd - finalStart) * 60)),
+        })
+        updateTask({ updateRequest })
+        return
+      }
 
       const hours = Math.floor(finalStart / 60)
       const minutes = finalStart % 60
@@ -147,23 +184,35 @@ export function CalendarTimeTask({
   const durationLabel = useMemo(() => {
     const displayMinutes = Math.round(displayHeight / PIXELS_PER_MINUTE)
     if (displayMinutes <= 0) return null
-    return `${displayMinutes}m`
+    return formatLoggedDuration(displayMinutes * 60)
   }, [displayHeight])
 
   const resizeHandleSize = "h-1"
-  const isCompactTask = displayHeight <= 22
+  const isCompactTask = displayHeight <= 24
 
-  const startLabel = useMemo(() => {
-    const minutesFromMidnight = Math.round(displayTop / PIXELS_PER_MINUTE)
+  const timeSpanLabel = useMemo(() => {
+    const startMins = Math.round(displayRange.startMinutes)
+    const endMins = Math.min(
+      23 * 60 + 59,
+      Math.max(startMins + 1, Math.round(displayRange.endMinutes)),
+    )
+    const formatPattern = use24HourTime ? "HH:mm" : "h:mm a"
     const startDate = new Date(
       date.getFullYear(),
       date.getMonth(),
       date.getDate(),
-      Math.floor(minutesFromMidnight / 60),
-      minutesFromMidnight % 60,
+      Math.floor(startMins / 60),
+      startMins % 60,
     )
-    return format(startDate, use24HourTime ? "HH:mm" : "h:mm a")
-  }, [date, displayTop, use24HourTime])
+    const endDate = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      Math.floor(endMins / 60),
+      endMins % 60,
+    )
+    return `${format(startDate, formatPattern)} – ${format(endDate, formatPattern)}`
+  }, [date, displayRange.endMinutes, displayRange.startMinutes, use24HourTime])
 
   const safeColumnCount = Math.max(1, columnCount)
   const safeColumnIndex = Math.min(Math.max(0, columnIndex), safeColumnCount - 1)
@@ -194,6 +243,7 @@ export function CalendarTimeTask({
       style={{
         top: `${displayTop}px`,
         height: `${displayHeight}px`,
+        minHeight: "16px",
         left: `${columnLeft}%`,
         width: `${columnWidth}%`,
         zIndex,
@@ -220,6 +270,7 @@ export function CalendarTimeTask({
           draggableClassName="h-full"
           getDragData={() => ({
             sourceType: "calendar",
+            ...(timeLog ? { timeLogId: timeLog.id } : {}),
             fromTimeSlot: {
               date: dayKey,
               time: startMinutes,
@@ -229,40 +280,100 @@ export function CalendarTimeTask({
           <MaterialCard
             variant="calendar"
             selected={isSelected || isInSelection}
-            completed={task.completed}
+            completed={isLoggedBlock ? false : task.completed}
             archived={task.archived}
-            leftBorderColor={getPriorityColor(task.priority, "calendar")}
+            leftBorderColor={
+              isLoggedBlock ? undefined : getPriorityColor(task.priority, "calendar")
+            }
             onClick={handleTaskClick}
             onMouseEnter={handleTaskMouseEnter}
             onMouseLeave={handleTaskMouseLeave}
             className={cn(
-              "h-full flex",
+              "h-full flex relative overflow-hidden",
               isCompactTask
                 ? "items-center px-1 py-0 text-[10px] leading-3"
-                : "px-1 py-0.5 text-xs flex-col justify-between",
-              shouldShowHoverHighlight && "bg-accent/50",
-              "ring-[0.5px] ring-primary/20",
+                : "px-1.5 py-0.5 text-xs flex-col justify-between",
+              isLoggedBlock
+                ? "bg-primary/10 dark:bg-primary/15 border border-dashed border-primary/50"
+                : "ring-[0.5px] ring-primary/20",
+              shouldShowHoverHighlight && (isLoggedBlock ? "bg-primary/15" : "bg-accent/50"),
               isResizing && "ring-1 ring-primary/40",
             )}
             data-task-id={task.id}
-            title={isCompactTask ? `${task.title} · ${startLabel}` : undefined}
+            data-time-log-id={timeLog?.id}
+            title={`${task.title} · ${timeSpanLabel}${durationLabel ? ` · ${durationLabel}` : ""}`}
           >
+            {isLoggedBlock && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(-45deg, transparent, transparent 6px, hsl(var(--primary) / 0.06) 6px, hsl(var(--primary) / 0.06) 12px)",
+                }}
+              />
+            )}
             {isCompactTask ? (
-              <div className="flex items-center gap-1 min-w-0">
+              <div className="flex items-center gap-1 min-w-0 pr-4">
+                {isLoggedBlock ? (
+                  <Clock className="h-2.5 w-2.5 flex-shrink-0 text-primary" />
+                ) : (
+                  <span
+                    onClick={(event) => event.stopPropagation()}
+                    className="flex items-center flex-shrink-0"
+                  >
+                    <TaskCheckbox
+                      checked={task.completed}
+                      onCheckedChange={() => toggleTask(task.id)}
+                      className="h-3 w-3"
+                    />
+                  </span>
+                )}
                 <span className="font-medium truncate">{task.title}</span>
                 <span className="text-[10px] text-muted-foreground truncate">
-                  {startLabel}
+                  {timeSpanLabel}
                   {durationLabel ? ` · ${durationLabel}` : ""}
                 </span>
               </div>
             ) : (
-              <div className="flex flex-col gap-0.5 min-h-0">
-                <span className="font-medium truncate">{task.title}</span>
+              <div className="flex flex-col gap-0.5 min-h-0 pr-4">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {isLoggedBlock ? (
+                    <Clock className="h-3 w-3 flex-shrink-0 text-primary" />
+                  ) : (
+                    <span
+                      onClick={(event) => event.stopPropagation()}
+                      className="flex items-center flex-shrink-0"
+                    >
+                      <TaskCheckbox
+                        checked={task.completed}
+                        onCheckedChange={() => toggleTask(task.id)}
+                        className="h-3.5 w-3.5"
+                      />
+                    </span>
+                  )}
+                  <span className="font-medium truncate">{task.title}</span>
+                </div>
                 <span className="text-[10px] text-muted-foreground truncate">
-                  {startLabel}
+                  {timeSpanLabel}
                   {durationLabel ? ` · ${durationLabel}` : ""}
                 </span>
               </div>
+            )}
+
+            {timeLog && onEditTimeLog && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onEditTimeLog(task, timeLog)
+                }}
+                aria-label="Edit logged time"
+                title="Edit logged time"
+                className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/calendar-task:opacity-100 transition-opacity p-0.5 rounded bg-background/80 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer z-30"
+              >
+                <Pencil className="h-2.5 w-2.5" />
+              </button>
             )}
           </MaterialCard>
         </DraggableTaskElement>

@@ -3,7 +3,7 @@
  * Extends base types from @tasktrove/types for calendar functionality
  */
 
-import type { Task } from "@tasktrove/types/core"
+import type { Task, TaskTimeLog } from "@tasktrove/types/core"
 import { TaskIdSchema, type TaskId } from "@tasktrove/types/id"
 
 // Re-export DueDate as Date for now
@@ -33,6 +33,7 @@ export interface CalendarTaskPosition {
   startMinutes: number
   endMinutes: number
   task: Task
+  timeLog?: TaskTimeLog
   columnIndex: number
   columnCount: number
   overlaps: number

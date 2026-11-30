@@ -191,6 +191,34 @@ export const GlobalViewOptionsSchema = z.object({
 });
 
 /**
+ * Source of a logged time block on a task
+ */
+export const TaskTimeLogSourceSchema = z.enum([
+  "pomodoro",
+  "stopwatch",
+  "focus",
+  "manual",
+]);
+
+/**
+ * Schema for a single logged time block on a task (stored in local wall-clock strings)
+ */
+export const TaskTimeLogSchema = z.object({
+  /** Unique identifier for this time log entry */
+  id: z.string().min(1),
+  /** Local calendar date in YYYY-MM-DD format */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date"),
+  /** Local wall-clock start time in HH:mm format */
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, "Expected HH:mm start time"),
+  /** Local wall-clock end time in HH:mm format */
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, "Expected HH:mm end time"),
+  /** Logged duration in seconds */
+  durationSeconds: z.number().nonnegative(),
+  /** Where this time log came from */
+  source: TaskTimeLogSourceSchema,
+});
+
+/**
  * Main Task schema with all properties
  */
 export const TaskSchema = z.object({
@@ -234,6 +262,8 @@ export const TaskSchema = z.object({
   estimation: z.number().optional(),
   /** Tracking ID for linking tasks */
   trackingId: TaskIdSchema.optional(),
+  /** Non-overwriting logged time sessions for this task */
+  timeLogs: z.array(TaskTimeLogSchema).optional(),
 });
 
 /**
@@ -289,6 +319,8 @@ export const ScheduledNotificationSetSchema = z.set(
 
 export type Subtask = z.infer<typeof SubtaskSchema>;
 export type TaskComment = z.infer<typeof TaskCommentSchema>;
+export type TaskTimeLogSource = z.infer<typeof TaskTimeLogSourceSchema>;
+export type TaskTimeLog = z.infer<typeof TaskTimeLogSchema>;
 export type User = z.infer<typeof UserSchema>;
 export type TaskGroupBy = z.infer<typeof TaskGroupBySchema>;
 export type ViewState = z.infer<typeof ViewStateSchema>;

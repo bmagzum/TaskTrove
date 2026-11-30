@@ -1,25 +1,36 @@
 import { atom } from "jotai";
 import type { Task } from "@tasktrove/types/core";
 import type { TaskId } from "@tasktrove/types/id";
+import {
+  createAtomWithStorage,
+  deserializeWithDefaults,
+} from "@tasktrove/atoms/utils/atom-helpers";
 
 /**
- * Pomodoro timer state atoms for TaskTrove
+ * Pomodoro & Stopwatch timer state atoms for TaskTrove
  *
- * This module manages shared pomodoro timer state that can be accessed
- * by both the pomodoro dialog and the page footer for consistent timer display.
+ * Manages shared timer state (Focus, Short Break, Long Break, and count-up Stopwatch)
+ * accessed by both the Pomodoro dialog and the page footer.
  */
 
 // =============================================================================
 // BASE POMODORO STATE ATOMS
 // =============================================================================
 
+export type PomodoroSessionType =
+  | "work"
+  | "short-break"
+  | "long-break"
+  | "stopwatch";
+
 /**
  * Current pomodoro timer state
  */
 export interface PomodoroTimerState {
   isRunning: boolean;
-  elapsedTime: number; // in milliseconds
-  sessionType: "work" | "short-break" | "long-break";
+  elapsedTime: number; // in milliseconds for the active mode
+  elapsedByMode: Record<PomodoroSessionType, number>; // preserved elapsed ms per tab
+  sessionType: PomodoroSessionType;
   taskId: TaskId | null;
   taskTitle: string | null;
   workDuration: number; // in minutes
@@ -29,12 +40,20 @@ export interface PomodoroTimerState {
   startTime: number | null; // timestamp when timer started
 }
 
+const defaultElapsedByMode: Record<PomodoroSessionType, number> = {
+  work: 0,
+  "short-break": 0,
+  "long-break": 0,
+  stopwatch: 0,
+};
+
 /**
  * Default pomodoro timer state
  */
 const defaultPomodoroState: PomodoroTimerState = {
   isRunning: false,
   elapsedTime: 0,
+  elapsedByMode: { ...defaultElapsedByMode },
   sessionType: "work",
   taskId: null,
   taskTitle: null,
@@ -46,9 +65,26 @@ const defaultPomodoroState: PomodoroTimerState = {
 };
 
 /**
- * Main pomodoro timer state atom
+ * Main pomodoro timer state atom with localStorage persistence
  */
-export const pomodoroTimerAtom = atom<PomodoroTimerState>(defaultPomodoroState);
+export const pomodoroTimerAtom = createAtomWithStorage<PomodoroTimerState>(
+  "pomodoro-timer-state",
+  defaultPomodoroState,
+  {
+    deserialize: (str) => {
+      const parsed = deserializeWithDefaults(str, defaultPomodoroState, {
+        label: "pomodoro timer state",
+      });
+      return {
+        ...parsed,
+        elapsedByMode: {
+          ...defaultElapsedByMode,
+          ...parsed.elapsedByMode,
+        },
+      };
+    },
+  },
+);
 pomodoroTimerAtom.debugLabel = "pomodoroTimerAtom";
 
 // =============================================================================
@@ -61,18 +97,22 @@ pomodoroTimerAtom.debugLabel = "pomodoroTimerAtom";
 export const currentElapsedTimeAtom = atom<number>((get) => {
   const state = get(pomodoroTimerAtom);
   if (state.isRunning && state.startTime) {
-    return state.elapsedTime + (Date.now() - state.startTime);
+    return state.elapsedTime + Math.max(0, Date.now() - state.startTime);
   }
   return state.elapsedTime;
 });
 currentElapsedTimeAtom.debugLabel = "currentElapsedTimeAtom";
 
 /**
- * Get remaining time for current session
+ * Get remaining time for current countdown session (returns elapsed time for stopwatch)
  */
 export const remainingTimeAtom = atom<number>((get) => {
   const state = get(pomodoroTimerAtom);
   const currentElapsed = get(currentElapsedTimeAtom);
+
+  if (state.sessionType === "stopwatch") {
+    return currentElapsed;
+  }
 
   const sessionDuration =
     state.sessionType === "work"
@@ -86,12 +126,22 @@ export const remainingTimeAtom = atom<number>((get) => {
 remainingTimeAtom.debugLabel = "remainingTimeAtom";
 
 /**
- * Format remaining time as MM:SS display
+ * Format timer display as MM:SS (or H:MM:SS for long stopwatch sessions)
  */
 export const timerDisplayAtom = atom<string>((get) => {
-  const remainingMs = get(remainingTimeAtom);
-  const minutes = Math.floor(remainingMs / (60 * 1000));
-  const seconds = Math.floor((remainingMs % (60 * 1000)) / 1000);
+  const state = get(pomodoroTimerAtom);
+  const ms = get(remainingTimeAtom);
+  const totalSeconds =
+    state.sessionType === "stopwatch"
+      ? Math.floor(ms / 1000)
+      : Math.ceil(Math.max(0, ms) / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+  }
   return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 });
 timerDisplayAtom.debugLabel = "timerDisplayAtom";
@@ -133,19 +183,21 @@ export const startPomodoroAtom = atom(
     set,
     params: {
       task?: Task;
-      sessionType?: "work" | "short-break" | "long-break";
+      sessionType?: PomodoroSessionType;
     },
   ) => {
     const currentState = get(pomodoroTimerAtom);
     const now = Date.now();
+    const nextType = params.sessionType ?? currentState.sessionType;
 
     set(pomodoroTimerAtom, {
       ...currentState,
       isRunning: true,
       startTime: now,
-      sessionType: params.sessionType || "work",
-      taskId: params.task?.id || null,
-      taskTitle: params.task?.title || null,
+      sessionType: nextType,
+      elapsedTime: currentState.elapsedByMode[nextType],
+      taskId: params.task?.id ?? currentState.taskId,
+      taskTitle: params.task?.title ?? currentState.taskTitle,
     });
   },
 );
@@ -161,12 +213,16 @@ export const pausePomodoroAtom = atom(null, (get, set) => {
   const now = Date.now();
   const newElapsedTime =
     currentState.elapsedTime +
-    (currentState.startTime ? now - currentState.startTime : 0);
+    (currentState.startTime ? Math.max(0, now - currentState.startTime) : 0);
 
   set(pomodoroTimerAtom, {
     ...currentState,
     isRunning: false,
     elapsedTime: newElapsedTime,
+    elapsedByMode: {
+      ...currentState.elapsedByMode,
+      [currentState.sessionType]: newElapsedTime,
+    },
     startTime: null,
   });
 });
@@ -188,7 +244,41 @@ export const resumePomodoroAtom = atom(null, (get, set) => {
 resumePomodoroAtom.debugLabel = "resumePomodoroAtom";
 
 /**
- * Reset pomodoro timer
+ * Switch between Focus, Short Break, Long Break, and Stopwatch tabs while
+ * pausing the active timer and preserving each tab's elapsed progress.
+ */
+export const switchPomodoroModeAtom = atom(
+  null,
+  (get, set, nextMode: PomodoroSessionType) => {
+    const currentState = get(pomodoroTimerAtom);
+    if (currentState.sessionType === nextMode) return;
+
+    const now = Date.now();
+    const frozenElapsed =
+      currentState.isRunning && currentState.startTime
+        ? currentState.elapsedTime + Math.max(0, now - currentState.startTime)
+        : currentState.elapsedTime;
+
+    const updatedElapsedByMode: Record<PomodoroSessionType, number> = {
+      ...defaultElapsedByMode,
+      ...currentState.elapsedByMode,
+      [currentState.sessionType]: frozenElapsed,
+    };
+
+    set(pomodoroTimerAtom, {
+      ...currentState,
+      isRunning: false,
+      startTime: null,
+      sessionType: nextMode,
+      elapsedTime: updatedElapsedByMode[nextMode],
+      elapsedByMode: updatedElapsedByMode,
+    });
+  },
+);
+switchPomodoroModeAtom.debugLabel = "switchPomodoroModeAtom";
+
+/**
+ * Reset pomodoro timer for the active mode
  */
 export const resetPomodoroAtom = atom(null, (get, set) => {
   const currentState = get(pomodoroTimerAtom);
@@ -196,16 +286,28 @@ export const resetPomodoroAtom = atom(null, (get, set) => {
     ...currentState,
     isRunning: false,
     elapsedTime: 0,
+    elapsedByMode: {
+      ...defaultElapsedByMode,
+      ...currentState.elapsedByMode,
+      [currentState.sessionType]: 0,
+    },
     startTime: null,
   });
 });
 resetPomodoroAtom.debugLabel = "resetPomodoroAtom";
 
 /**
- * Stop pomodoro timer completely (reset everything)
+ * Stop pomodoro timer completely (reset everything while preserving custom durations)
  */
 export const stopPomodoroAtom = atom(null, (get, set) => {
-  set(pomodoroTimerAtom, defaultPomodoroState);
+  const currentState = get(pomodoroTimerAtom);
+  set(pomodoroTimerAtom, {
+    ...defaultPomodoroState,
+    workDuration: currentState.workDuration,
+    shortBreakDuration: currentState.shortBreakDuration,
+    longBreakDuration: currentState.longBreakDuration,
+    elapsedByMode: { ...defaultElapsedByMode },
+  });
 });
 stopPomodoroAtom.debugLabel = "stopPomodoroAtom";
 
@@ -215,23 +317,30 @@ stopPomodoroAtom.debugLabel = "stopPomodoroAtom";
 export const completePomodoroSessionAtom = atom(null, (get, set) => {
   const currentState = get(pomodoroTimerAtom);
 
-  // Reset timer for next session
-  let nextSessionType: "work" | "short-break" | "long-break" = "work";
+  let nextSessionType: PomodoroSessionType = "work";
   let newSessionsCompleted = currentState.sessionsCompleted;
 
   if (currentState.sessionType === "work") {
     newSessionsCompleted += 1;
-    // After 4 work sessions, take a long break
     nextSessionType =
       newSessionsCompleted % 4 === 0 ? "long-break" : "short-break";
+  } else if (currentState.sessionType === "stopwatch") {
+    nextSessionType = "stopwatch";
   } else {
     nextSessionType = "work";
   }
 
+  const updatedElapsedByMode: Record<PomodoroSessionType, number> = {
+    ...defaultElapsedByMode,
+    ...currentState.elapsedByMode,
+    [currentState.sessionType]: 0,
+  };
+
   set(pomodoroTimerAtom, {
     ...currentState,
     isRunning: false,
-    elapsedTime: 0,
+    elapsedTime: updatedElapsedByMode[nextSessionType],
+    elapsedByMode: updatedElapsedByMode,
     startTime: null,
     sessionType: nextSessionType,
     sessionsCompleted: newSessionsCompleted,
@@ -240,7 +349,7 @@ export const completePomodoroSessionAtom = atom(null, (get, set) => {
 completePomodoroSessionAtom.debugLabel = "completePomodoroSessionAtom";
 
 /**
- * Update pomodoro settings
+ * Update pomodoro custom durations (persisted via pomodoroTimerAtom storage)
  */
 export const updatePomodoroSettingsAtom = atom(
   null,
@@ -285,6 +394,7 @@ export const pomodoroAtoms = {
   start: startPomodoroAtom,
   pause: pausePomodoroAtom,
   resume: resumePomodoroAtom,
+  switchMode: switchPomodoroModeAtom,
   reset: resetPomodoroAtom,
   stop: stopPomodoroAtom,
   complete: completePomodoroSessionAtom,

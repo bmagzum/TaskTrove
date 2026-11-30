@@ -15,6 +15,7 @@ import {
   openSectionDialogAtom,
   currentRouteContextAtom,
 } from "@tasktrove/atoms/ui/navigation"
+import { currentViewAtom, currentViewStateAtom } from "@tasktrove/atoms/ui/views"
 import { selectedTasksAtom } from "@tasktrove/atoms/ui/selection"
 import { isValidProjectId } from "@/lib/utils/routing"
 import { createProjectId } from "@tasktrove/types/id"
@@ -47,7 +48,11 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
   const openQuickAddAction = useSetAtom(openQuickAddAtom)
   const openSectionDialog = useSetAtom(openSectionDialogAtom)
   const routeContext = useAtomValue(currentRouteContextAtom)
+  const currentView = useAtomValue(currentViewAtom)
+  const currentViewState = useAtomValue(currentViewStateAtom)
   const selectedTaskIds = useAtomValue(selectedTasksAtom)
+
+  const isCalendarMode = currentView === "calendar" || currentViewState.viewMode === "calendar"
 
   const isProjectContext =
     routeContext.routeType === "project" && isValidProjectId(routeContext.viewId)
@@ -67,8 +72,8 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <TaskFilterControls />
-          <TaskSortControls />
-          <TaskGroupControls />
+          {!isCalendarMode && <TaskSortControls />}
+          {!isCalendarMode && <TaskGroupControls />}
           <TaskSearchInput />
         </div>
         <div className="flex items-center gap-2 shrink-0 mr-2">

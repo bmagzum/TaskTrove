@@ -3,7 +3,17 @@
 import { useState, useCallback, useEffect, useRef } from "react"
 import { useSetAtom, useAtomValue } from "jotai"
 import { useTranslation } from "@tasktrove/i18n"
-import { X, Flag, Folder, Users, Crosshair, GripVertical } from "lucide-react"
+import {
+  X,
+  Flag,
+  Folder,
+  Users,
+  Crosshair,
+  GripVertical,
+  Clock,
+  Pencil,
+  Trash2,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
 import { EditableDiv } from "@/components/ui/custom/editable-div"
@@ -24,6 +34,7 @@ import { LabelContent } from "./label-content"
 import { CommentContent } from "./comment-content"
 import { TaskActionsMenu } from "./task-actions-menu"
 import { TaskCompletionHistory } from "@/components/task/task-completion-history"
+import { ManualTimeLogDialog } from "@/components/dialogs/manual-time-log-dialog"
 import { TaskDebugBadge } from "@/components/debug"
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback"
 import { updateTaskAtom, deleteTaskAtom, toggleTaskAtom } from "@tasktrove/atoms/core/tasks"
@@ -35,8 +46,15 @@ import { addCommentAtom } from "@tasktrove/atoms/core/tasks"
 import { log } from "@/lib/utils/logger"
 import { labelsAtom, settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { addLabelAndWaitForRealIdAtom } from "@tasktrove/atoms/core/labels"
-import type { Task } from "@tasktrove/types/core"
+import type { Task, TaskTimeLog } from "@tasktrove/types/core"
 import type { LabelId } from "@tasktrove/types/id"
+import { toast } from "@/lib/toast"
+import {
+  buildDeleteTimeLogRequest,
+  formatLocalDateString,
+  formatLoggedDuration,
+  formatTimeSpan,
+} from "@/lib/utils/timer-session-logger"
 import { getPriorityTextColor } from "@/lib/color-utils"
 import { DEFAULT_COLOR_PALETTE } from "@tasktrove/constants"
 import { CurrencyRewardPopover } from "@/components/task/currency-reward-popover"
@@ -127,6 +145,25 @@ interface TaskPanelContentProps {
   markdownEnabled: boolean
 }
 
+function formatTimeLogDateLabel(dateStr: string): string {
+  const today = new Date()
+  const todayStr = formatLocalDateString(today)
+  if (dateStr === todayStr) return "Today"
+
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  if (dateStr === formatLocalDateString(yesterday)) return "Yesterday"
+
+  const [yearStr, monthStr, dayStr] = dateStr.split("-")
+  const year = Number(yearStr)
+  const month = Number(monthStr)
+  const day = Number(dayStr)
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return dateStr
+  }
+  const parsed = new Date(year, month - 1, day)
+  return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
+
 function TaskPanelContent({
   task,
   className = "",
@@ -139,6 +176,31 @@ function TaskPanelContent({
 }: TaskPanelContentProps) {
   const isMobile = useIsMobile()
   const { t } = useTranslation("task")
+  const updateTask = useSetAtom(updateTaskAtom)
+  const settings = useAtomValue(settingsAtom)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
+  const [editingTimeLog, setEditingTimeLog] = useState<TaskTimeLog | null>(null)
+
+  const sortedTimeLogs = [...(task.timeLogs ?? [])].sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date)
+    return b.startTime.localeCompare(a.startTime)
+  })
+
+  const handleOpenNewTimeLog = () => {
+    setEditingTimeLog(null)
+    setManualTimeLogOpen(true)
+  }
+
+  const handleEditTimeLog = (entry: TaskTimeLog) => {
+    setEditingTimeLog(entry)
+    setManualTimeLogOpen(true)
+  }
+
+  const handleDeleteTimeLog = (entry: TaskTimeLog) => {
+    void updateTask({ updateRequest: buildDeleteTimeLogRequest(task, entry.id) })
+    toast.success("Removed logged time entry")
+  }
 
   // Visual flash when metadata changes
   const getFlashClass = useTaskMetadataFlash(task)
@@ -241,8 +303,78 @@ function TaskPanelContent({
               </CurrencyRewardPopover>
             </div>
           )}
+
+          {/* Manual Time Log */}
+          <div className="col-span-2">
+            <button
+              type="button"
+              onClick={handleOpenNewTimeLog}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left"
+            >
+              <Clock className="h-4 w-4" />
+              <span className="text-sm font-medium">Log time to Calendar</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Logged Time Entries */}
+      {sortedTimeLogs.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <h3 className="text-sm text-foreground font-bold">Logged Time</h3>
+          <div className="space-y-1.5">
+            {sortedTimeLogs.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs"
+              >
+                <div className="min-w-0 truncate text-foreground">
+                  <span className="font-medium">{formatTimeLogDateLabel(entry.date)}, </span>
+                  <span>{formatTimeSpan(entry.startTime, entry.endTime, use24HourTime)}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ({formatLoggedDuration(entry.durationSeconds)})
+                  </span>
+                </div>
+                <div className="flex items-center gap-0.5 flex-shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                    onClick={() => handleEditTimeLog(entry)}
+                    aria-label="Edit logged time"
+                    title="Edit logged time"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
+                    onClick={() => handleDeleteTimeLog(entry)}
+                    aria-label="Delete logged time"
+                    title="Delete logged time"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ManualTimeLogDialog
+        open={manualTimeLogOpen}
+        onOpenChange={(nextOpen) => {
+          setManualTimeLogOpen(nextOpen)
+          if (!nextOpen) setEditingTimeLog(null)
+        }}
+        defaultTaskId={task.id}
+        editingLog={editingTimeLog}
+      />
 
       {/* Description Section */}
       <div className="space-y-3">

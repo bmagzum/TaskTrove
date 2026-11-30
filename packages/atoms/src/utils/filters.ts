@@ -249,22 +249,20 @@ export function filterTasksByDueDate(
   if (!dueDateFilter) return tasks;
 
   const now = new Date();
-  // Create today at start of day in UTC to match how dates are typically stored
-  const today = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
+  // Use local start of day to match how data.json dates (yyyy-MM-dd) are parsed
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   // Handle preset filters
   if (dueDateFilter.preset) {
     switch (dueDateFilter.preset) {
       case "overdue":
         return tasks.filter(
-          (task) => task.dueDate && task.dueDate < now && !task.completed,
+          (task) => task.dueDate && task.dueDate < today && !task.completed,
         );
 
       case "today": {
         const tomorrow = new Date(today);
-        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+        tomorrow.setDate(tomorrow.getDate() + 1);
         return tasks.filter(
           (task) =>
             task.dueDate && task.dueDate >= today && task.dueDate < tomorrow,
@@ -273,9 +271,9 @@ export function filterTasksByDueDate(
 
       case "tomorrow": {
         const tomorrow = new Date(today);
-        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+        tomorrow.setDate(tomorrow.getDate() + 1);
         const dayAfter = new Date(tomorrow);
-        dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+        dayAfter.setDate(dayAfter.getDate() + 1);
         return tasks.filter(
           (task) =>
             task.dueDate && task.dueDate >= tomorrow && task.dueDate < dayAfter,
@@ -285,8 +283,9 @@ export function filterTasksByDueDate(
       case "thisWeek": {
         // End of week is end of Sunday (next Sunday at 23:59:59)
         const endOfWeek = new Date(today);
-        endOfWeek.setUTCDate(endOfWeek.getUTCDate() + (7 - today.getUTCDay()));
-        endOfWeek.setUTCHours(23, 59, 59, 999);
+        const daysUntilSunday = today.getDay() === 0 ? 0 : 7 - today.getDay();
+        endOfWeek.setDate(endOfWeek.getDate() + daysUntilSunday);
+        endOfWeek.setHours(23, 59, 59, 999);
         return tasks.filter(
           (task) =>
             task.dueDate && task.dueDate >= today && task.dueDate <= endOfWeek,
@@ -295,12 +294,12 @@ export function filterTasksByDueDate(
 
       case "nextWeek": {
         const nextWeekStart = new Date(today);
-        nextWeekStart.setUTCDate(
-          nextWeekStart.getUTCDate() + (7 - today.getUTCDay()) + 1,
-        );
+        const daysUntilNextMonday =
+          today.getDay() === 0 ? 1 : 8 - today.getDay();
+        nextWeekStart.setDate(nextWeekStart.getDate() + daysUntilNextMonday);
         const nextWeekEnd = new Date(nextWeekStart);
-        nextWeekEnd.setUTCDate(nextWeekEnd.getUTCDate() + 6);
-        nextWeekEnd.setUTCHours(23, 59, 59, 999);
+        nextWeekEnd.setDate(nextWeekEnd.getDate() + 6);
+        nextWeekEnd.setHours(23, 59, 59, 999);
         return tasks.filter(
           (task) =>
             task.dueDate &&

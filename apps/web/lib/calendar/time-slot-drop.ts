@@ -3,6 +3,7 @@ import type { Task } from "@tasktrove/types/core"
 import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
 import { extractTaskIdsFromDragData } from "@/lib/calendar/types"
 import { toMinutesFromMidnight } from "@/lib/calendar/time-grid"
+import { buildUpdateTimeLogRequest, minutesToTimeString } from "@/lib/utils/timer-session-logger"
 
 type Logger = {
   info: (data: Record<string, unknown>, message: string) => void
@@ -49,6 +50,39 @@ export function handleTaskTimeSlotDrop({
     }
     log.warn({ sourceType: "unknown" }, "Invalid source type for time slot drop")
     return
+  }
+
+  // If dragging a specific timeLog block onto a time slot, move only that timeLog entry
+  const draggedTimeLogId =
+    typeof sourceData.timeLogId === "string" && sourceData.timeLogId.length > 0
+      ? sourceData.timeLogId
+      : null
+  if (draggedTimeLogId && targetTime >= 0) {
+    const primaryTaskId = taskIds[0]
+    const task = primaryTaskId ? taskById.get(primaryTaskId) : undefined
+    const existingLog = task?.timeLogs?.find((entry) => entry.id === draggedTimeLogId)
+    if (task && existingLog) {
+      const durationMinutes = Math.max(1, Math.round(existingLog.durationSeconds / 60))
+      const newStartMinutes = Math.min(23 * 60 + 58, Math.max(0, targetTime))
+      const newEndMinutes = Math.min(23 * 60 + 59, newStartMinutes + durationMinutes)
+      const updateRequest = buildUpdateTimeLogRequest(task, {
+        ...existingLog,
+        date: format(targetDate, "yyyy-MM-dd"),
+        startTime: minutesToTimeString(newStartMinutes),
+        endTime: minutesToTimeString(newEndMinutes),
+      })
+      void updateTasks([updateRequest])
+      log.info(
+        {
+          taskId: task.id,
+          timeLogId: draggedTimeLogId,
+          targetDate: format(targetDate, "yyyy-MM-dd"),
+          startTime: minutesToTimeString(newStartMinutes),
+        },
+        "Task time log moved via time slot drop",
+      )
+      return
+    }
   }
 
   // Handle all-day vs specific time

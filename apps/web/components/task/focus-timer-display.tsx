@@ -1,16 +1,26 @@
 "use client"
 
-import { useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { useTranslation } from "@tasktrove/i18n"
-import { Coffee, Pause, Play, Square } from "lucide-react"
+import { Coffee, Pause, Play, CircleStop } from "lucide-react"
 import dynamic from "next/dynamic"
 import { Button } from "@/components/ui/button"
 import { ContentPopover } from "@/components/ui/content-popover"
 import {
+  currentFocusTimerElapsedAtom,
   pauseFocusTimerAtom,
   startFocusTimerAtom,
   stopFocusTimerAtom,
 } from "@tasktrove/atoms/ui/focus-timer"
+import { updateTaskAtom } from "@tasktrove/atoms/core/tasks"
+import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
+import { toast } from "@/lib/toast"
+import {
+  buildTimerTaskUpdate,
+  clampMinLogMinutes,
+  formatLoggedDuration,
+  timerMinLogMinutesAtom,
+} from "@/lib/utils/timer-session-logger"
 import { cn } from "@/lib/utils"
 import { useFocusTimerDisplay } from "@/hooks/use-focus-timer-display"
 
@@ -23,9 +33,15 @@ function FocusTimerDetailsContent() {
   const { t } = useTranslation("task")
 
   const { activeTimer, status, task, displayTime } = useFocusTimerDisplay()
+  const elapsedMs = useAtomValue(currentFocusTimerElapsedAtom)
   const pauseTimer = useSetAtom(pauseFocusTimerAtom)
   const resumeTimer = useSetAtom(startFocusTimerAtom)
   const stopTimer = useSetAtom(stopFocusTimerAtom)
+  const updateTask = useSetAtom(updateTaskAtom)
+  const settings = useAtomValue(settingsAtom)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const storedMinMinutes = useAtomValue(timerMinLogMinutesAtom)
+  const minMinutes = clampMinLogMinutes(storedMinMinutes)
 
   if (!activeTimer) {
     return (
@@ -44,6 +60,27 @@ function FocusTimerDetailsContent() {
   }
 
   const handleStop = () => {
+    if (task) {
+      const endedAt = new Date()
+      const startedAt = new Date(endedAt.getTime() - Math.max(0, elapsedMs))
+      const result = buildTimerTaskUpdate({
+        task,
+        startedAt,
+        endedAt,
+        durationSeconds: elapsedMs / 1000,
+        minMinutes,
+        source: "focus",
+        use24HourTime,
+      })
+      if (result.skipped) {
+        toast.info(`Session under ${result.minMinutes} min minimum — not logged to Calendar`)
+      } else {
+        void updateTask({ updateRequest: result.updateRequest })
+        toast.success(
+          `Logged ${formatLoggedDuration(result.loggedSeconds)} focus session (${result.timeSpanLabel})`,
+        )
+      }
+    }
     stopTimer(activeTimer.taskId)
   }
 
@@ -110,10 +147,10 @@ function FocusTimerDetailsContent() {
           variant="outline"
           size="sm"
           onClick={handleStop}
-          className="flex items-center gap-1 hover:bg-red-50 hover:text-red-700 hover:border-red-200"
+          className="flex items-center gap-1.5 hover:bg-red-50 hover:text-red-700 hover:border-red-200 cursor-pointer"
         >
-          <Square className="h-3 w-3" />
-          {t("focusTimer.stop", "Stop")}
+          <CircleStop className="h-3.5 w-3.5" />
+          {t("focusTimer.stopAndLog", "Stop & Log")}
         </Button>
       </div>
     </div>

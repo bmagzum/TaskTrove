@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
@@ -37,6 +37,7 @@ import {
 import { useTranslation } from "@tasktrove/i18n"
 import { languages, type Language, isValidLanguage } from "@/lib/i18n/settings"
 import { toast } from "@/lib/toast"
+import { clampMinLogMinutes, timerMinLogMinutesAtom } from "@/lib/utils/timer-session-logger"
 
 // Language display names
 const languageNames: Record<Language, string> = {
@@ -70,6 +71,8 @@ export function GeneralForm() {
   const updateUser = useSetAtom(userAtom)
   const { t, i18n } = useTranslation("settings")
   const [showApiToken, setShowApiToken] = useState(false)
+  const [storedMinLogMinutes, setStoredMinLogMinutes] = useAtom(timerMinLogMinutesAtom)
+  const minLogMinutes = clampMinLogMinutes(storedMinLogMinutes)
 
   type StandardStartViewId = Exclude<keyof typeof ICON_MAP, "lastViewed">
 
@@ -456,6 +459,32 @@ export function GeneralForm() {
               {t("general.apiToken.generate", "Generate Token")}
             </Button>
           )}
+        </div>
+      </SettingsCard>
+
+      {/* Focus & Pomodoro Timer Settings */}
+      <SettingsCard title={t("general.timer.title", "Focus & Pomodoro Timer")}>
+        <div className="flex flex-col gap-3 min-w-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="space-y-0.5 min-w-0 break-words sm:max-w-[65%]">
+            <Label htmlFor="timer-min-log-minutes">
+              {t("general.timer.minLogMinutes.label", "Minimum Calendar Log Duration (minutes)")}
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "general.timer.minLogMinutes.description",
+                "Sessions shorter than this cap (1–60 min) will not be logged as time blocks on your Calendar",
+              )}
+            </p>
+          </div>
+          <Input
+            id="timer-min-log-minutes"
+            type="number"
+            min={1}
+            max={60}
+            value={minLogMinutes}
+            onChange={(e) => setStoredMinLogMinutes(clampMinLogMinutes(Number(e.target.value)))}
+            className="w-24 text-center"
+          />
         </div>
       </SettingsCard>
 

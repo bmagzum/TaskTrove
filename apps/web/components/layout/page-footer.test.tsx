@@ -259,6 +259,7 @@ describe("PageFooter Popover Tests", () => {
         return {
           isRunning: false,
           elapsedTime: 0,
+          elapsedByMode: { work: 0, "short-break": 0, "long-break": 0, stopwatch: 0 },
           sessionType: "work",
           taskId: null,
           taskTitle: null,
@@ -268,6 +269,12 @@ describe("PageFooter Popover Tests", () => {
           sessionsCompleted: 0,
           startTime: null,
         }
+      }
+      if (atomString.includes("taskById")) {
+        return new Map()
+      }
+      if (atomString.includes("timer-min-log-minutes") || atomString.includes("atom")) {
+        return 1
       }
       return null
     })

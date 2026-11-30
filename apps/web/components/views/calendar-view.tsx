@@ -6,7 +6,7 @@ import { DropTargetWrapper } from "@/components/ui/drop-target-wrapper"
 import { Button } from "@/components/ui/button"
 import { ContentPopover } from "@/components/ui/content-popover"
 import { Calendar as InlineCalendar } from "@/components/ui/calendar"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Clock } from "lucide-react"
 import { smoothScrollIntoView } from "@tasktrove/dom-utils"
 import { isMobileApp } from "@/lib/utils/env"
 import {
@@ -39,7 +39,7 @@ import { TaskViewSidePanelLayout } from "@/components/task/task-view-side-panel-
 import { taskAtoms } from "@tasktrove/atoms/core/tasks"
 import { useAddTaskToSection } from "@/hooks/use-add-task-to-section"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
-import type { Task, Project } from "@tasktrove/types/core"
+import type { Task, TaskTimeLog, Project } from "@tasktrove/types/core"
 import type { WeekStartsOn } from "@tasktrove/types/settings"
 import type { ProjectId, TaskId } from "@tasktrove/types/id"
 import { log } from "@/lib/utils/logger"
@@ -73,6 +73,13 @@ import {
   useCalendarViewExtensionRuntime,
 } from "./calendar-view.extensions"
 import { DraggableTaskElement } from "@/components/task/draggable-task-element"
+import { ManualTimeLogDialog } from "@/components/dialogs/manual-time-log-dialog"
+import {
+  buildUpdateTimeLogRequest,
+  formatLoggedDuration,
+  formatTimeSpan,
+  timeStringToMinutes,
+} from "@/lib/utils/timer-session-logger"
 import { draggingEventIdAtom } from "@tasktrove/atoms/ui/drag"
 
 // Constants are defined in lib/calendar/time-grid
@@ -258,6 +265,41 @@ const calculateTaskPosition = (task: Task, date: Date): CalendarTaskPosition | n
   }
 }
 
+// Calculate logged time-block position within the time grid
+const calculateTimeLogPosition = (
+  task: Task,
+  timeLog: TaskTimeLog,
+  date: Date,
+): CalendarTaskPosition | null => {
+  if (timeLog.date !== format(date, "yyyy-MM-dd")) return null
+
+  const startMinutes = timeStringToMinutes(timeLog.startTime)
+  if (startMinutes === null) return null
+
+  const parsedEnd = timeStringToMinutes(timeLog.endTime)
+  const durationMinutes =
+    parsedEnd !== null && parsedEnd > startMinutes
+      ? parsedEnd - startMinutes
+      : Math.max(1, timeLog.durationSeconds / 60)
+
+  const top = startMinutes * PIXELS_PER_MINUTE
+  const height = Math.max(1, durationMinutes * PIXELS_PER_MINUTE)
+  const endMinutes = Math.min(MINUTES_PER_DAY, startMinutes + durationMinutes)
+
+  return {
+    top,
+    height,
+    startMinutes,
+    endMinutes,
+    task,
+    timeLog,
+    columnIndex: 0,
+    columnCount: 1,
+    overlaps: 0,
+    zIndex: 2,
+  }
+}
+
 type OverlapLayoutItem = {
   startMinutes: number
   endMinutes: number
@@ -337,94 +379,39 @@ const layoutOverlappingItems = <T extends OverlapLayoutItem>(items: T[]): T[] =>
 // Current time indicator component
 interface CurrentTimeIndicatorProps {
   isToday: boolean
-  slotRefs: React.MutableRefObject<(HTMLDivElement | null)[]>
 }
 
-function CurrentTimeIndicator({ isToday, slotRefs }: CurrentTimeIndicatorProps) {
+function CurrentTimeIndicator({ isToday }: CurrentTimeIndicatorProps) {
   const settings = useAtomValue(settingsAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
-  const [currentTimePosition, setCurrentTimePosition] = useState(0)
-  const [slotHeights, setSlotHeights] = useState<number[]>(Array(24).fill(HOUR_SLOT_HEIGHT))
+  const [now, setNow] = useState(() => new Date())
 
-  // Update current time position based on actual slot heights
-  const updateCurrentTimePosition = useCallback(() => {
-    if (!isToday) return
-
-    const now = new Date()
-    const currentHour = now.getHours()
-    const currentMinute = now.getMinutes()
-
-    // Calculate position based on accumulated heights
-    let accumulatedHeight = 0
-    for (let hour = 0; hour < currentHour; hour++) {
-      accumulatedHeight += slotHeights[hour] || HOUR_SLOT_HEIGHT
-    }
-
-    // Add minutes within the current hour (proportional to the current hour's height)
-    const currentHourHeight = slotHeights[currentHour] || HOUR_SLOT_HEIGHT
-    const minuteOffset = (currentMinute / 60) * currentHourHeight
-
-    setCurrentTimePosition(accumulatedHeight + minuteOffset)
-  }, [isToday, slotHeights])
-
-  // Measure slot heights using ResizeObserver
+  // Update every 15 seconds so the indicator stays aligned with local wall-clock time
   useEffect(() => {
     if (!isToday) return
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      const newHeights = [...slotHeights]
+    setNow(new Date())
+    const interval = window.setInterval(() => {
+      setNow(new Date())
+    }, 15000)
 
-      entries.forEach((entry) => {
-        const slotIndex = parseInt(entry.target.getAttribute("data-slot-index") || "0")
-        if (!isNaN(slotIndex) && slotIndex >= 0 && slotIndex < 24) {
-          newHeights[slotIndex] = entry.contentRect.height
-        }
-      })
-
-      setSlotHeights(newHeights)
-    })
-
-    // Observe all slot elements
-    slotRefs.current.forEach((ref) => {
-      if (ref) {
-        resizeObserver.observe(ref)
-      }
-    })
-
-    return () => {
-      resizeObserver.disconnect()
-    }
-  }, [isToday, slotRefs, slotHeights])
-
-  // Update position every minute and when slot heights change
-  useEffect(() => {
-    if (!isToday) return
-
-    const updateCurrentTime = () => {
-      updateCurrentTimePosition()
-    }
-
-    updateCurrentTime()
-    const interval = setInterval(updateCurrentTime, 60000) // Update every minute
-
-    return () => clearInterval(interval)
-  }, [isToday, updateCurrentTimePosition])
-
-  // Update position when slot heights change
-  useEffect(() => {
-    updateCurrentTimePosition()
-  }, [slotHeights, updateCurrentTimePosition])
+    return () => window.clearInterval(interval)
+  }, [isToday])
 
   if (!isToday) return null
 
+  // Use exact local wall-clock minutes * PIXELS_PER_MINUTE so the red line matches
+  // the 60px box-border hour rows and logged time blocks to the exact pixel.
+  const currentTimePosition = (now.getHours() * 60 + now.getMinutes()) * PIXELS_PER_MINUTE
+
   return (
     <div
-      className="absolute left-0 right-0 z-30 pointer-events-none"
+      className="absolute left-0 right-0 z-30 pointer-events-none -translate-y-1/2"
       style={{ top: `${currentTimePosition}px` }}
     >
       <div className="flex items-center">
         {/* Time column spacer */}
-        <div className="w-12"></div>
+        <div className="w-10 sm:w-12 flex-shrink-0"></div>
 
         {/* Current time indicator spanning the remaining width */}
         <div className="flex-1 relative">
@@ -433,7 +420,7 @@ function CurrentTimeIndicator({ isToday, slotRefs }: CurrentTimeIndicatorProps) 
             <div className="flex-1 h-[2px] bg-red-500/80 shadow-sm" />
             {/* Time label */}
             <div className="absolute -top-5 right-2 text-xs text-red-500 font-medium bg-background px-1 rounded shadow-sm">
-              {formatTimeOfDay(new Date(), { use24HourTime })}
+              {formatTimeOfDay(now, { use24HourTime })}
             </div>
           </div>
         </div>
@@ -457,6 +444,8 @@ interface WeekTimeGridProps {
     targetTime: number
   }) => void
   getTasksForDate: (date: Date) => Task[]
+  getTimeLogsForDate?: (date: Date) => Array<{ task: Task; timeLog: TaskTimeLog }>
+  onEditTimeLog?: (task: Task, timeLog: TaskTimeLog) => void
   currentDate: Date
   project?: Project
   onWeekSlotLongPress?: (date: Date, hour: number) => void
@@ -477,6 +466,8 @@ export function WeekTimeGrid({
   onDateClick,
   onTaskDrop,
   getTasksForDate,
+  getTimeLogsForDate,
+  onEditTimeLog,
   project,
   onWeekSlotLongPress,
   showCornerAddButtons,
@@ -724,10 +715,18 @@ export function WeekTimeGrid({
         if (startMinutes === null) continue
         if (earliest === null || startMinutes < earliest) earliest = startMinutes
       }
+      if (getTimeLogsForDate) {
+        const dayTimeLogs = getTimeLogsForDate(day)
+        for (const { timeLog } of dayTimeLogs) {
+          const startMinutes = timeStringToMinutes(timeLog.startTime)
+          if (startMinutes === null) continue
+          if (earliest === null || startMinutes < earliest) earliest = startMinutes
+        }
+      }
     }
 
     return earliest
-  }, [getTasksForDate, weekDays])
+  }, [getTasksForDate, getTimeLogsForDate, weekDays])
 
   const earliestExternalMinutes = useMemo(() => {
     const timeGridItems = extension?.timeGridItemsByDate
@@ -817,18 +816,26 @@ export function WeekTimeGrid({
     return () => scrollParent.removeEventListener("scroll", updateShadow)
   }, [weekDaysKey])
 
-  // Calculate tasks for each day
+  // Calculate tasks and logged time blocks for each day
   const weekTasks = weekDays.map((day) => {
     const dayTasks = getTasksForDate(day)
     const allDayTasks = dayTasks.filter((task) => !task.dueTime)
     const timedTasks = dayTasks.filter((task) => task.dueTime)
 
-    // Calculate positions for timed tasks
-    const taskPositions: CalendarTaskPosition[] = timedTasks
+    // Calculate positions for scheduled timed tasks
+    const scheduledPositions: CalendarTaskPosition[] = timedTasks
       .map((task) => calculateTaskPosition(task, day))
       .filter((task): task is CalendarTaskPosition => task !== null)
 
-    const positionedTasks = layoutOverlappingItems(taskPositions).sort((a, b) => a.top - b.top)
+    // Calculate positions for non-overwriting logged time blocks
+    const timeLogPositions: CalendarTaskPosition[] = (getTimeLogsForDate?.(day) ?? [])
+      .map(({ task, timeLog }) => calculateTimeLogPosition(task, timeLog, day))
+      .filter((pos): pos is CalendarTaskPosition => pos !== null)
+
+    const positionedTasks = layoutOverlappingItems([
+      ...scheduledPositions,
+      ...timeLogPositions,
+    ]).sort((a, b) => a.top - b.top)
 
     return {
       date: day,
@@ -1013,10 +1020,7 @@ export function WeekTimeGrid({
           {/* Time Grid - Simplified structure */}
           <div ref={gridRef} className="relative">
             {/* Current Time Indicator */}
-            <CurrentTimeIndicator
-              isToday={weekDays.some((day) => isToday(day))}
-              slotRefs={slotRefs}
-            />
+            <CurrentTimeIndicator isToday={weekDays.some((day) => isToday(day))} />
 
             {timeSlots.map((slot) => (
               <div
@@ -1173,8 +1177,10 @@ export function WeekTimeGrid({
                           : null}
                         {positionedTasks.map((taskPos, index) => (
                           <CalendarTimeTask
-                            key={`${taskPos.task.id}-${index}`}
+                            key={`${taskPos.task.id}-${taskPos.timeLog ? taskPos.timeLog.id : "due"}-${index}`}
                             task={taskPos.task}
+                            timeLog={taskPos.timeLog}
+                            onEditTimeLog={onEditTimeLog}
                             date={day}
                             dayKey={dayKey}
                             top={taskPos.top}
@@ -1197,6 +1203,21 @@ export function WeekTimeGrid({
       </div>
     </div>
   )
+}
+
+const CALENDAR_SUBVIEW_STORAGE_KEY = "tasktrove-calendar-subview"
+
+function readStoredCalendarSubView(): CalendarViewMode {
+  if (typeof window === "undefined") return "month"
+  try {
+    const stored = window.localStorage.getItem(CALENDAR_SUBVIEW_STORAGE_KEY)
+    if (stored === "month" || stored === "week" || stored === "day") {
+      return stored
+    }
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+  return "month"
 }
 
 export function CalendarView({
@@ -1222,12 +1243,28 @@ export function CalendarView({
   const showCornerAddButtons =
     (layoutOptions?.showCornerAddButtons ?? !isMobileApp()) && !isMobileApp()
   const [currentDate, setCurrentDate] = useState(controlledCurrentDate ?? new Date())
-  const [calendarViewMode, setCalendarViewMode] = useState<CalendarViewMode>(viewMode ?? "month")
+  const [calendarViewMode, setCalendarViewMode] = useState<CalendarViewMode>(
+    () => viewMode ?? readStoredCalendarSubView(),
+  )
   const [isDayDatePickerOpen, setIsDayDatePickerOpen] = useState(false)
+  const [editingTimeLogState, setEditingTimeLogState] = useState<{
+    task: Task
+    timeLog: TaskTimeLog
+  } | null>(null)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   // Keep internal state in sync with controlled props
   useEffect(() => {
     if (viewMode && viewMode !== calendarViewMode) setCalendarViewMode(viewMode)
   }, [viewMode, calendarViewMode])
+  // Persist chosen Month / Week / Day sub-view across page reloads
+  useEffect(() => {
+    if (viewMode || typeof window === "undefined") return
+    try {
+      window.localStorage.setItem(CALENDAR_SUBVIEW_STORAGE_KEY, calendarViewMode)
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [calendarViewMode, viewMode])
   const controlledCurrentDateTimestamp = controlledCurrentDate?.getTime()
   useEffect(() => {
     if (controlledCurrentDate && controlledCurrentDateTimestamp !== currentDate.getTime()) {
@@ -1361,6 +1398,29 @@ export function CalendarView({
           return
         }
 
+        const draggedTimeLogId =
+          typeof sourceData.timeLogId === "string" && sourceData.timeLogId.length > 0
+            ? sourceData.timeLogId
+            : null
+        if (draggedTimeLogId) {
+          const primaryTaskId = taskIds[0]
+          const task = primaryTaskId ? taskById.get(primaryTaskId) : undefined
+          const existingLog = task?.timeLogs?.find((entry) => entry.id === draggedTimeLogId)
+          if (task && existingLog) {
+            updateTask({
+              updateRequest: buildUpdateTimeLogRequest(task, {
+                ...existingLog,
+                date: targetDate,
+              }),
+            })
+            log.info(
+              { taskId: task.id, timeLogId: draggedTimeLogId, date: targetDate },
+              "Task time log moved via calendar drop",
+            )
+            return
+          }
+        }
+
         taskIds.forEach((id) => {
           updateTask({
             updateRequest: {
@@ -1378,7 +1438,7 @@ export function CalendarView({
         )
       }
     },
-    [onAdditionalDrop, updateTask],
+    [onAdditionalDrop, taskById, updateTask],
   )
 
   // Handle task drops on time slots
@@ -1445,6 +1505,27 @@ export function CalendarView({
   const getTasksForDate = (date: Date) => {
     return tasks.filter((task) => task.dueDate && isSameDay(task.dueDate, date))
   }
+
+  const getTimeLogsForDate = useCallback(
+    (date: Date): Array<{ task: Task; timeLog: TaskTimeLog }> => {
+      const targetDateStr = format(date, "yyyy-MM-dd")
+      const entries: Array<{ task: Task; timeLog: TaskTimeLog }> = []
+      for (const task of tasks) {
+        if (!task.timeLogs || task.timeLogs.length === 0) continue
+        for (const timeLog of task.timeLogs) {
+          if (timeLog.date === targetDateStr) {
+            entries.push({ task, timeLog })
+          }
+        }
+      }
+      return entries.sort((a, b) => a.timeLog.startTime.localeCompare(b.timeLog.startTime))
+    },
+    [tasks],
+  )
+
+  const handleEditTimeLog = useCallback((task: Task, timeLog: TaskTimeLog) => {
+    setEditingTimeLogState({ task, timeLog })
+  }, [])
 
   const extension = useCalendarViewExtensionRuntime({
     tasks,
@@ -1728,6 +1809,8 @@ export function CalendarView({
                 onTaskClick={handleTaskClick}
                 onTaskDrop={handleTimeSlotDrop}
                 getTasksForDate={getTasksForDate}
+                getTimeLogsForDate={getTimeLogsForDate}
+                onEditTimeLog={handleEditTimeLog}
                 currentDate={currentDate}
                 project={project}
                 onWeekSlotLongPress={onWeekSlotLongPress}
@@ -2050,6 +2133,39 @@ export function CalendarView({
                                       ))}
                                     </>
                                   )}
+                                  {getTimeLogsForDate(day).map(({ task, timeLog }) => (
+                                    <DraggableTaskElement
+                                      key={`log-${task.id}-${timeLog.id}`}
+                                      taskId={task.id}
+                                      getDragData={() => ({
+                                        sourceType: "calendar",
+                                        timeLogId: timeLog.id,
+                                        fromCalendarDay: dayId,
+                                      })}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={(event) => {
+                                          event.stopPropagation()
+                                          handleEditTimeLog(task, timeLog)
+                                        }}
+                                        title={`${task.title} · ${formatTimeSpan(timeLog.startTime, timeLog.endTime, use24HourTime)} · ${formatLoggedDuration(timeLog.durationSeconds)}`}
+                                        className="w-full flex items-center gap-1 text-left px-1.5 py-0.5 rounded text-[10px] leading-tight bg-primary/10 hover:bg-primary/20 text-foreground border border-dashed border-primary/50 truncate cursor-pointer transition-colors"
+                                      >
+                                        <Clock className="h-2.5 w-2.5 flex-shrink-0 text-primary" />
+                                        <span className="font-medium flex-shrink-0">
+                                          {formatTimeSpan(
+                                            timeLog.startTime,
+                                            timeLog.endTime,
+                                            use24HourTime,
+                                          )}
+                                        </span>
+                                        <span className="text-muted-foreground truncate">
+                                          {task.title}
+                                        </span>
+                                      </button>
+                                    </DraggableTaskElement>
+                                  ))}
                                   {extension.renderMonthCellEvent &&
                                     extension.renderMonthCellExtras?.({
                                       date: day,
@@ -2084,6 +2200,14 @@ export function CalendarView({
         {renderCalendarHeader()}
       </div>
       <div className="flex-1 min-h-0">{renderCalendarWithSidePane()}</div>
+      <ManualTimeLogDialog
+        open={Boolean(editingTimeLogState)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setEditingTimeLogState(null)
+        }}
+        defaultTaskId={editingTimeLogState?.task.id ?? null}
+        editingLog={editingTimeLogState?.timeLog ?? null}
+      />
     </div>
   )
 

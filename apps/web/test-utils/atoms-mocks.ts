@@ -469,8 +469,10 @@ vi.mock("@tasktrove/atoms/ui/pomodoro", () => ({
   pomodoroTimerAtom: createMockAtom("pomodoroTimerAtom"),
   pausePomodoroAtom: createMockAtom("pausePomodoroAtom"),
   resumePomodoroAtom: createMockAtom("resumePomodoroAtom"),
+  switchPomodoroModeAtom: createMockAtom("switchPomodoroModeAtom"),
   resetPomodoroAtom: createMockAtom("resetPomodoroAtom"),
   completePomodoroSessionAtom: createMockAtom("completePomodoroSessionAtom"),
+  updatePomodoroSettingsAtom: createMockAtom("updatePomodoroSettingsAtom"),
 }))
 
 /**
