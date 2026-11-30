@@ -31,6 +31,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { PageFooter } from "@/components/layout/page-footer"
 import { PwaInstall } from "@/components/layout/pwa-install"
 import { QuickAddDialog } from "@/components/dialogs/quick-add-dialog"
+import { PomodoroDialog } from "@/components/dialogs/pomodoro-dialog"
 import { ProjectDialog } from "@/components/dialogs/project-dialog"
 import { LabelDialog } from "@/components/dialogs/label-dialog"
 import { SectionDialog } from "@/components/dialogs/section-dialog"
@@ -40,7 +41,7 @@ import { UserProfileDialog } from "@/components/dialogs/user-profile-dialog"
 import { RouteContent } from "@/components/layout/route-content"
 import { useTheme } from "next-themes"
 import { toast } from "@/lib/toast"
-import { closeTaskPanelAtom } from "@tasktrove/atoms/ui/dialogs"
+import { closeTaskPanelAtom, showPomodoroAtom } from "@tasktrove/atoms/ui/dialogs"
 import { toggleTaskPanelAtom } from "@tasktrove/atoms/ui/dialogs"
 import { keyboardShortcutAtom } from "@tasktrove/atoms/core/history"
 import { updateTaskAtom, toggleTaskAtom } from "@tasktrove/atoms/core/tasks"
@@ -174,6 +175,7 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   const [selectedTask] = useAtom(selectedTaskAtom)
   const toggleTaskPanel = useSetAtom(toggleTaskPanelAtom)
   const closeTaskPanel = useSetAtom(closeTaskPanelAtom)
+  const setPomodoroOpen = useSetAtom(showPomodoroAtom)
 
   // View state atoms
   const setCurrentView = useSetAtom(currentViewAtom)
@@ -417,11 +419,11 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
           return true
         }
 
-        // Open pomodoro timer (Cmd/Ctrl + Shift + P) - DISABLED
-        // if (modifier && shiftKey && key === 'P') {
-        //   setPomodoroOpen(true)
-        //   return true
-        // }
+        // Open pomodoro timer (Cmd/Ctrl + Shift + P)
+        if (modifier && shiftKey && key === "P") {
+          setPomodoroOpen(true)
+          return true
+        }
 
         // Show help (?)
         if (key === "?" && !modifier) {
@@ -624,6 +626,7 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
     toggleTheme,
     handleHistoryShortcut,
     closeTaskPanel,
+    setPomodoroOpen,
     updateTask,
   ])
 
@@ -694,7 +697,7 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
 
         {/* Dialogs - Zero Props Pattern */}
         <QuickAddDialog />
-        {/* <PomodoroDialog /> */}
+        <PomodoroDialog />
         <ProjectDialog />
         <LabelDialog />
         <SectionDialog />

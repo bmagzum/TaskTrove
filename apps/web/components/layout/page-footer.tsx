@@ -1,12 +1,14 @@
 "use client"
 
-import { useMemo } from "react"
-import { useAtomValue } from "jotai"
+import { useEffect, useMemo, useState } from "react"
+import { useAtomValue, useSetAtom } from "jotai"
 import { useRouter } from "next/navigation"
-import { CheckCircle, Calendar } from "lucide-react"
+import { CheckCircle, Calendar, Timer } from "lucide-react"
 import { taskListForViewAtom } from "@tasktrove/atoms/ui/task-counts"
 import { completedTasksTodayAtom } from "@tasktrove/atoms/core/tasks"
 import { getViewStateAtom } from "@tasktrove/atoms/ui/views"
+import { showPomodoroAtom } from "@tasktrove/atoms/ui/dialogs"
+import { pomodoroTimerAtom } from "@tasktrove/atoms/ui/pomodoro"
 import type { ViewId } from "@tasktrove/types/id"
 import { ContentPopover } from "@/components/ui/content-popover"
 import { Button } from "@/components/ui/button"
@@ -82,6 +84,58 @@ function TaskListContent({
         </div>
       )}
     </div>
+  )
+}
+
+function PomodoroFooterTrigger() {
+  const pomodoro = useAtomValue(pomodoroTimerAtom)
+  const setShowPomodoro = useSetAtom(showPomodoroAtom)
+  const [now, setNow] = useState(() => Date.now())
+
+  const isRunning = pomodoro.isRunning
+
+  useEffect(() => {
+    if (!isRunning) return
+    setNow(Date.now())
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [isRunning])
+
+  const getCountdownLabel = () => {
+    if (!pomodoro.isRunning && pomodoro.elapsedTime === 0) {
+      return "Pomodoro"
+    }
+    const durationMin =
+      pomodoro.sessionType === "work"
+        ? pomodoro.workDuration
+        : pomodoro.sessionType === "short-break"
+          ? pomodoro.shortBreakDuration
+          : pomodoro.longBreakDuration
+    const totalMs = durationMin * 60 * 1000
+    const elapsedMs =
+      pomodoro.isRunning && pomodoro.startTime
+        ? pomodoro.elapsedTime + Math.max(0, now - pomodoro.startTime)
+        : pomodoro.elapsedTime
+    const remainingSec = Math.ceil(Math.max(0, totalMs - elapsedMs) / 1000)
+    const minutes = Math.floor(remainingSec / 60)
+    const seconds = remainingSec % 60
+    return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => setShowPomodoro(true)}
+      aria-label="Open Pomodoro Timer"
+      title="Open Pomodoro Timer (Ctrl/Cmd + Shift + P)"
+      className="flex items-center gap-1.5 h-auto px-2 py-1 hover:bg-transparent hover:text-foreground text-muted-foreground cursor-pointer"
+    >
+      <Timer className={isRunning ? "size-4 text-primary" : "size-4"} />
+      <span className={isRunning ? "font-mono font-medium text-foreground" : "text-xs font-medium"}>
+        {getCountdownLabel()}
+      </span>
+    </Button>
   )
 }
 
@@ -164,8 +218,11 @@ export function PageFooter({ className }: PageFooterProps) {
         </ContentPopover>
       </div>
 
-      {/* Right: Focus timer */}
-      <FocusTimerDisplay />
+      {/* Right: Pomodoro & Focus timers */}
+      <div className="flex items-center gap-2">
+        <PomodoroFooterTrigger />
+        <FocusTimerDisplay />
+      </div>
     </div>
   )
 }

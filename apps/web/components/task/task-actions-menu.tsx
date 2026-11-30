@@ -12,7 +12,7 @@ import { DeleteConfirmDialog } from "@/components/dialogs/delete-confirm-dialog"
 import {
   MoreHorizontal,
   Trash2,
-  // Timer, // Commented out since pomodoro timer is disabled
+  Timer,
   Edit3,
   ClockFading,
   Copy,
@@ -23,8 +23,7 @@ import {
 import { cn } from "@/lib/utils"
 import type { Task } from "@tasktrove/types/core"
 import { useSetAtom } from "jotai"
-import { openQuickAddWithCopyAtom } from "@tasktrove/atoms/ui/dialogs"
-// import { openPomodoroAtom } "@tasktrove/atoms" // Commented out since pomodoro timer is disabled
+import { openQuickAddWithCopyAtom, openPomodoroAtom } from "@tasktrove/atoms/ui/dialogs"
 
 interface TaskActionsMenuProps {
   task: Task
@@ -58,7 +57,7 @@ export function TaskActionsMenu({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [internalOpen, setInternalOpen] = useState(false)
   const openQuickAddWithCopy = useSetAtom(openQuickAddWithCopyAtom)
-  // const openPomodoro = useSetAtom(openPomodoroAtom) // Commented out since pomodoro timer is disabled
+  const openPomodoro = useSetAtom(openPomodoroAtom)
 
   // Use controlled or uncontrolled state
   const isOpen = open !== undefined ? open : internalOpen
@@ -143,10 +142,12 @@ export function TaskActionsMenu({
     setIsOpen(false)
   }
 
-  // const handleTimerClick = () => {
-  //   openPomodoro(task)
-  //   setIsOpen(false)
-  // } // Commented out since pomodoro timer is disabled
+  const handleTimerClick = (e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    e?.preventDefault()
+    openPomodoro(task)
+    setIsOpen(false)
+  }
 
   return (
     <>
@@ -204,10 +205,12 @@ export function TaskActionsMenu({
               Estimation
             </DropdownMenuItem>
           )}
-          {/* <DropdownMenuItem onClick={handleTimerClick}>
+          {!isSubTask && (
+            <DropdownMenuItem onClick={handleTimerClick} className="cursor-pointer">
               <Timer className="h-3.5 w-3.5 mr-2" />
-              Start timer
-            </DropdownMenuItem> */}
+              Start Pomodoro
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={handleDeleteClick}
             className="text-destructive dark:text-red-400 focus:text-destructive dark:focus:text-red-300 cursor-pointer"

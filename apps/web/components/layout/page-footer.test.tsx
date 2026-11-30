@@ -255,6 +255,20 @@ describe("PageFooter Popover Tests", () => {
       if (atomString.includes("focusTimerDisplay")) {
         return "0:00"
       }
+      if (atomString.includes("pomodoroTimer")) {
+        return {
+          isRunning: false,
+          elapsedTime: 0,
+          sessionType: "work",
+          taskId: null,
+          taskTitle: null,
+          workDuration: 25,
+          shortBreakDuration: 5,
+          longBreakDuration: 15,
+          sessionsCompleted: 0,
+          startTime: null,
+        }
+      }
       return null
     })
 

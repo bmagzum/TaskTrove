@@ -466,6 +466,11 @@ vi.mock("@tasktrove/atoms/ui/app-refresh", () => ({
 vi.mock("@tasktrove/atoms/ui/pomodoro", () => ({
   pomodoroSettingsAtom: createMockAtom("pomodoroSettingsAtom"),
   pomodoroStatusAtom: createMockAtom("pomodoroStatusAtom"),
+  pomodoroTimerAtom: createMockAtom("pomodoroTimerAtom"),
+  pausePomodoroAtom: createMockAtom("pausePomodoroAtom"),
+  resumePomodoroAtom: createMockAtom("resumePomodoroAtom"),
+  resetPomodoroAtom: createMockAtom("resetPomodoroAtom"),
+  completePomodoroSessionAtom: createMockAtom("completePomodoroSessionAtom"),
 }))
 
 /**
