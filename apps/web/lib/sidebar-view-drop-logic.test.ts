@@ -36,6 +36,7 @@ describe("sidebar-view-drop-logic", () => {
 
     expect(isSidebarViewDropId("all")).toBe(false)
     expect(isSidebarViewDropId("calendar")).toBe(false)
+    expect(isSidebarViewDropId("habits")).toBe(false)
     expect(isSidebarViewDropId(null)).toBe(false)
   })
 
@@ -67,26 +68,6 @@ describe("sidebar-view-drop-logic", () => {
 
   it("returns null when task already completed", () => {
     const update = getSidebarViewDropUpdate(TASK_ID, makeTask({ completed: true }), "completed")
-
-    expect(update).toBeNull()
-  })
-
-  it("returns habits update when task is not auto-rollover", () => {
-    const update = getSidebarViewDropUpdate(
-      TASK_ID,
-      makeTask({ recurringMode: "dueDate" }),
-      "habits",
-    )
-
-    expect(update).toEqual({ id: TASK_ID, recurringMode: "autoRollover" })
-  })
-
-  it("returns null when task already auto-rollover", () => {
-    const update = getSidebarViewDropUpdate(
-      TASK_ID,
-      makeTask({ recurringMode: "autoRollover" }),
-      "habits",
-    )
 
     expect(update).toBeNull()
   })

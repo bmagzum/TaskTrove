@@ -87,9 +87,9 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
   const openProjectDialog = useSetAtom(openProjectDialogAtom)
   const openLabelDialog = useSetAtom(openLabelDialogAtom)
 
-  // Card button styles for quick actions
+  // Compact action button styles for quick actions
   const CARD_BUTTON_STYLES =
-    "h-[100px] w-full flex flex-col items-center justify-center gap-1.5 bg-card border-1 border-border hover:border-primary/50 hover:bg-primary/5 hover:scale-105 rounded-lg transition-all duration-200 cursor-pointer"
+    "h-9 w-full flex items-center justify-center gap-2 bg-card border border-border hover:border-primary/50 hover:bg-primary/5 rounded-md transition-colors duration-200 cursor-pointer"
 
   const mainNavItems = (mainNavItemsFilter ?? ((items) => items))(
     getMainNavItems({ taskCountsData, t }),
@@ -111,7 +111,7 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
       />
 
       {/* Quick Action Buttons */}
-      <div className="grid grid-cols-2 gap-3 p-4 pt-0">
+      <div className="grid grid-cols-2 gap-2 px-2 pb-3">
         <Button
           variant="ghost"
           className={CARD_BUTTON_STYLES}
@@ -119,7 +119,7 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
           onMouseEnter={() => searchIconRef.current?.startAnimation()}
           onMouseLeave={() => searchIconRef.current?.stopAnimation()}
         >
-          <SearchIcon ref={searchIconRef} size={20} />
+          <SearchIcon ref={searchIconRef} size={16} />
           <span className="text-sm font-medium">{t("quickActions.search", "Search")}</span>
         </Button>
         <Button
@@ -129,7 +129,7 @@ export function SidebarNav({ mainNavItemsFilter }: SidebarNavProps) {
           onMouseEnter={() => plusIconRef.current?.startAnimation()}
           onMouseLeave={() => plusIconRef.current?.stopAnimation()}
         >
-          <PlusIcon ref={plusIconRef} size={20} />
+          <PlusIcon ref={plusIconRef} size={16} />
           <span className="text-sm font-medium">{t("quickActions.add", "Add")}</span>
         </Button>
       </div>

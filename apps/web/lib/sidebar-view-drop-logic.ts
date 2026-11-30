@@ -3,7 +3,7 @@ import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
 import type { Task } from "@tasktrove/types/core"
 import type { TaskId } from "@tasktrove/types/id"
 
-export const SIDEBAR_VIEW_DROP_IDS = ["inbox", "today", "upcoming", "completed", "habits"] as const
+export const SIDEBAR_VIEW_DROP_IDS = ["inbox", "today", "upcoming", "completed"] as const
 
 export type SidebarViewDropId = (typeof SIDEBAR_VIEW_DROP_IDS)[number]
 
@@ -70,14 +70,6 @@ export const getSidebarViewDropUpdate = (
         id: taskId,
         completed: true,
       }
-    case "habits":
-      if (task?.recurringMode === "autoRollover") {
-        return null
-      }
-      return {
-        id: taskId,
-        recurringMode: "autoRollover",
-      }
     case "today":
       if (normalizedDueDate && normalizedDueDate.getTime() === today.getTime()) {
         return null
@@ -107,8 +99,6 @@ export const getSidebarViewDropSuccessMessage = (viewId: SidebarViewDropId, coun
       return count === 1 ? "Task scheduled for tomorrow" : `${count} tasks scheduled for tomorrow`
     case "completed":
       return count === 1 ? "Task marked completed" : `${count} tasks marked completed`
-    case "habits":
-      return count === 1 ? "Task added to Habits" : `${count} tasks added to Habits`
   }
 }
 
@@ -122,7 +112,5 @@ export const getSidebarViewDropNoChangeMessage = (viewId: SidebarViewDropId, cou
       return count === 1 ? "Task already in Upcoming" : "All tasks already in Upcoming"
     case "completed":
       return count === 1 ? "Task already completed" : "All tasks already completed"
-    case "habits":
-      return count === 1 ? "Task already in Habits" : "All tasks already in Habits"
   }
 }

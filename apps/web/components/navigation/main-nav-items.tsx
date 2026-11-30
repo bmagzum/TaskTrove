@@ -3,7 +3,7 @@
  * Defines the standard views shown in the sidebar
  */
 
-import { Inbox, Calendar, Clock, CheckSquare, ListTodo, Repeat, History } from "lucide-react"
+import { Inbox, Calendar, Clock, CheckSquare, ListTodo } from "lucide-react"
 export interface MainNavItem {
   id: string
   label: string
@@ -46,27 +46,6 @@ export function getMainNavItems({ taskCountsData, t }: MainNavItemsConfig): Main
       icon: <Clock className="h-4 w-4" />,
       count: taskCountsData.upcoming || 0,
       href: "/upcoming",
-    },
-    {
-      id: "habits",
-      label: t("common:mainNav.habits", "Habits"),
-      icon: <Repeat className="h-4 w-4" />,
-      count: taskCountsData.habits || 0,
-      href: "/habits",
-    },
-    {
-      id: "calendar",
-      label: t("common:mainNav.calendar", "Calendar"),
-      icon: <Calendar className="h-4 w-4" />,
-      count: taskCountsData.calendar || 0,
-      href: "/calendar",
-    },
-    {
-      id: "recent",
-      label: t("common:mainNav.recent", "Recent"),
-      icon: <History className="h-4 w-4" />,
-      count: taskCountsData.recent || 0,
-      href: "/recent",
     },
     {
       id: "all",
