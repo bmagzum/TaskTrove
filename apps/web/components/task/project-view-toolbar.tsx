@@ -60,6 +60,9 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
   const isCalendarMode = currentView === "calendar" || currentViewState.viewMode === "calendar"
   const isCompletedView = currentView === "completed"
   const showCompleted = currentViewState.showCompleted
+  const completedToggleLabel = showCompleted
+    ? t("actions.hideCompleted", "Hide Completed")
+    : t("actions.showCompleted", "Show Completed")
 
   const isProjectContext =
     routeContext.routeType === "project" && isValidProjectId(routeContext.viewId)
@@ -84,33 +87,15 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
           {!isCompletedView && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
+              className="h-9 w-9 p-0 cursor-pointer"
+              aria-label={completedToggleLabel}
               aria-pressed={showCompleted}
+              title={completedToggleLabel}
               onClick={() => setViewOptions({ showCompleted: !showCompleted })}
-              title={
-                showCompleted
-                  ? "Showing completed tasks — click to hide them"
-                  : "Completed tasks are hidden — click to show them"
-              }
-              className={cn(
-                "h-8 px-2.5 text-xs gap-1.5 cursor-pointer shadow-sm",
-                showCompleted
-                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
             >
-              {showCompleted ? (
-                <>
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>{t("actions.hideCompleted", "Hide Completed")}</span>
-                </>
-              ) : (
-                <>
-                  <EyeOff className="h-3.5 w-3.5" />
-                  <span>{t("actions.showCompleted", "Show Completed")}</span>
-                </>
-              )}
+              {showCompleted ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             </Button>
           )}
           <TaskSearchInput />
