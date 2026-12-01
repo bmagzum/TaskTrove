@@ -77,9 +77,16 @@ describe("TaskTroveLogo", () => {
 
   it("includes underline styling", () => {
     render(<TaskTroveLogo />)
-    const flickerText = screen.getByText("TaskTrove")
-    expect(flickerText).toHaveClass("relative", "pb-1")
-    expect(flickerText.className).toMatch(/after:content-/)
-    expect(flickerText.className).toMatch(/after:right-\[0\.4em\]/)
+    const logoText = screen.getByText("TaskTrove")
+    expect(logoText).toHaveClass("relative", "pb-1")
+    expect(logoText.className).toMatch(/after:content-/)
+    expect(logoText.className).toMatch(/after:right-\[0\.4em\]/)
+  })
+
+  it("renders statically without dark-mode flicker animation", () => {
+    const { container } = render(<TaskTroveLogo />)
+    expect(container.querySelector("style")).toBeNull()
+    const logoText = screen.getByText("TaskTrove")
+    expect(logoText.style.animation).toBe("")
   })
 })
