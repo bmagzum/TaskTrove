@@ -662,6 +662,8 @@ export function TaskItem({
           checked={task.completed}
           onCheckedChange={() => toggleTask(task.id)}
           priority={task.priority}
+          hasDescription={Boolean(task.description?.trim())}
+          compact={true}
           data-action="toggle"
         />
         <span className={cn("truncate flex-1", task.completed && "line-through")}>
@@ -750,6 +752,8 @@ export function TaskItem({
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
+              hasDescription={Boolean(task.description?.trim())}
+              compact={true}
               data-action="toggle"
             />
 
@@ -998,6 +1002,7 @@ export function TaskItem({
               className="mt-0.5"
               data-action="toggle"
               priority={task.priority}
+              hasDescription={Boolean(task.description?.trim())}
             />
             <LinkifiedEditableDiv
               as="h4"
@@ -1163,6 +1168,7 @@ export function TaskItem({
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
               className="mt-0.5"
+              hasDescription={Boolean(task.description?.trim())}
               data-action="toggle"
             />
 
@@ -1477,6 +1483,7 @@ export function TaskItem({
         <TaskCheckbox
           checked={task.completed}
           onCheckedChange={() => handleSubtaskToggle()}
+          hasDescription={Boolean(task.description?.trim())}
           className="mr-3"
         />
         <LinkifiedEditableDiv
@@ -1572,6 +1579,7 @@ export function TaskItem({
             checked={task.completed}
             onCheckedChange={() => toggleTask(task.id)}
             className="mt-0.5"
+            hasDescription={Boolean(task.description?.trim())}
             data-action="toggle"
           />
         </div>

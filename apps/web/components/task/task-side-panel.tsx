@@ -140,7 +140,6 @@ function SidePanelDragHandle({
 interface TaskPanelContentProps {
   task: Task
   className?: string
-  autoSave: (updates: Partial<Task>) => void
   onAddComment: (content: string) => void
   onAddLabel: (labelName?: string) => void
   onRemoveLabel: (labelId: LabelId) => void
@@ -170,7 +169,6 @@ function formatTimeLogDateLabel(dateStr: string): string {
 function TaskPanelContent({
   task,
   className = "",
-  autoSave,
   onAddComment,
   onAddLabel,
   onRemoveLabel,
@@ -460,10 +458,13 @@ function TaskPanelContent({
         <MarkdownEditableDiv
           data-testid="editable-div"
           value={task.description || ""}
-          onChange={(value: string) => autoSave({ description: value })}
+          onChange={(value: string) =>
+            updateTask({ updateRequest: { id: task.id, description: value } })
+          }
           className="text-sm text-muted-foreground rounded-lg min-h-[60px] transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
           placeholder={t("sidePanel.description.placeholder", "Add description...")}
           multiline={true}
+          allowEmpty={true}
           markdownEnabled={markdownEnabled}
         />
       </div>
@@ -682,6 +683,7 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
               <TaskCheckbox
                 checked={task.completed}
                 onCheckedChange={() => toggleTask(task.id)}
+                hasDescription={Boolean(task.description?.trim())}
                 className="flex-shrink-0"
               />
               <div className="flex-1 flex items-center gap-2 min-w-0 truncate">
@@ -729,7 +731,6 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
             <div className="p-4">
               <TaskPanelContent
                 task={task}
-                autoSave={autoSave}
                 onAddComment={handleAddComment}
                 onAddLabel={handleAddLabel}
                 onRemoveLabel={handleRemoveLabel}
@@ -782,6 +783,7 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
+              hasDescription={Boolean(task.description?.trim())}
               className="flex-shrink-0"
             />
             <div className="flex-1 flex items-center gap-2 min-w-0 truncate">
@@ -834,7 +836,6 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
         <div className="p-3 pb-6">
           <TaskPanelContent
             task={task}
-            autoSave={autoSave}
             onAddComment={handleAddComment}
             onAddLabel={handleAddLabel}
             onRemoveLabel={handleRemoveLabel}

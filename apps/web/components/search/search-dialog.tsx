@@ -204,7 +204,11 @@ export function SearchDialog() {
                         focusTaskFromSearch(task)
                       }}
                     >
-                      <TaskCheckbox checked={task.completed} className="pointer-events-none" />
+                      <TaskCheckbox
+                        checked={task.completed}
+                        hasDescription={Boolean(task.description?.trim())}
+                        className="pointer-events-none"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span

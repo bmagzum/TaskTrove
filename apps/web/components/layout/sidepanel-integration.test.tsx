@@ -13,6 +13,8 @@ import {
 } from "@tasktrove/atoms/ui/views"
 import type { ViewId } from "@tasktrove/types/id"
 import { mockUseToast, mockNextThemes } from "@/test-utils"
+import { MarkdownEditableDiv } from "@/components/ui/custom/markdown-editable-div"
+import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
 
 // Mock Next.js themes
 mockNextThemes()
@@ -217,5 +219,60 @@ describe("SidePanel Integration", () => {
     await waitFor(() => {
       expect(screen.getByTestId("global-side-panel")).toHaveTextContent("false")
     })
+  })
+
+  it("persists cleared description and removes the inner note glyph while keeping rounded-square shape", async () => {
+    const onPersistDescription = vi.fn()
+
+    function SidePanelDescriptionHarness() {
+      const [description, setDescription] = React.useState("Initial task notes")
+      const hasDescription = Boolean(description.trim())
+
+      return (
+        <div>
+          <TaskCheckbox
+            checked={false}
+            hasDescription={hasDescription}
+            aria-label="Task completion"
+          />
+          <MarkdownEditableDiv
+            data-testid="sidepanel-description-editor"
+            value={description}
+            onChange={(value: string) => {
+              setDescription(value)
+              onPersistDescription(value)
+            }}
+            placeholder="Add description..."
+            multiline={true}
+            allowEmpty={true}
+            markdownEnabled={false}
+          />
+        </div>
+      )
+    }
+
+    render(<SidePanelDescriptionHarness />)
+
+    // Initially has description -> rounded square with inner note glyph
+    const checkbox = screen.getByRole("checkbox", { name: "Task completion" })
+    expect(checkbox).toHaveClass("rounded-[5px]")
+    expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeInTheDocument()
+
+    // Click description to enter edit mode, clear all text, and blur to save
+    const editor = screen.getByTestId("sidepanel-description-editor")
+    fireEvent.click(editor)
+
+    const editable = screen.getByTestId("sidepanel-description-editor")
+    editable.textContent = ""
+    fireEvent.blur(editable)
+
+    await waitFor(() => {
+      expect(onPersistDescription).toHaveBeenCalledWith("")
+    })
+
+    // Checkbox keeps rounded-square shape, and inner note glyph disappears
+    expect(checkbox).toHaveClass("rounded-[5px]")
+    expect(checkbox).not.toHaveClass("rounded-full")
+    expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeNull()
   })
 })

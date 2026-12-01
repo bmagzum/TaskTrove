@@ -342,6 +342,8 @@ export function CalendarTimeTask({
                     <TaskCheckbox
                       checked={task.completed}
                       onCheckedChange={() => toggleTask(task.id)}
+                      hasDescription={Boolean(task.description?.trim())}
+                      compact={compact}
                       className={compact ? "h-2.5 w-2.5" : "h-3 w-3"}
                     />
                   </span>
@@ -366,6 +368,7 @@ export function CalendarTimeTask({
                       <TaskCheckbox
                         checked={task.completed}
                         onCheckedChange={() => toggleTask(task.id)}
+                        hasDescription={Boolean(task.description?.trim())}
                         className="h-3.5 w-3.5"
                       />
                     </span>
