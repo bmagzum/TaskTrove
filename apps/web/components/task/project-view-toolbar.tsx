@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { useSetAtom, useAtomValue } from "jotai"
 import { Button } from "@/components/ui/button"
-import { Plus, FolderPlus } from "lucide-react"
+import { Plus, FolderPlus, Eye, EyeOff } from "lucide-react"
 import { useTranslation } from "@tasktrove/i18n"
 import { TaskFilterControls } from "./task-filter-controls"
 import { TaskFilterBadges } from "./task-filter-badges"
@@ -15,7 +15,11 @@ import {
   openSectionDialogAtom,
   currentRouteContextAtom,
 } from "@tasktrove/atoms/ui/navigation"
-import { currentViewAtom, currentViewStateAtom } from "@tasktrove/atoms/ui/views"
+import {
+  currentViewAtom,
+  currentViewStateAtom,
+  setViewOptionsAtom,
+} from "@tasktrove/atoms/ui/views"
 import { selectedTasksAtom } from "@tasktrove/atoms/ui/selection"
 import { isValidProjectId } from "@/lib/utils/routing"
 import { createProjectId } from "@tasktrove/types/id"
@@ -50,9 +54,12 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
   const routeContext = useAtomValue(currentRouteContextAtom)
   const currentView = useAtomValue(currentViewAtom)
   const currentViewState = useAtomValue(currentViewStateAtom)
+  const setViewOptions = useSetAtom(setViewOptionsAtom)
   const selectedTaskIds = useAtomValue(selectedTasksAtom)
 
   const isCalendarMode = currentView === "calendar" || currentViewState.viewMode === "calendar"
+  const isCompletedView = currentView === "completed"
+  const showCompleted = currentViewState.showCompleted
 
   const isProjectContext =
     routeContext.routeType === "project" && isValidProjectId(routeContext.viewId)
@@ -74,6 +81,38 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
           <TaskFilterControls />
           {!isCalendarMode && <TaskSortControls />}
           {!isCalendarMode && <TaskGroupControls />}
+          {!isCompletedView && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={showCompleted}
+              onClick={() => setViewOptions({ showCompleted: !showCompleted })}
+              title={
+                showCompleted
+                  ? "Showing completed tasks — click to hide them"
+                  : "Completed tasks are hidden — click to show them"
+              }
+              className={cn(
+                "h-8 px-2.5 text-xs gap-1.5 cursor-pointer shadow-sm",
+                showCompleted
+                  ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {showCompleted ? (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{t("actions.hideCompleted", "Hide Completed")}</span>
+                </>
+              ) : (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  <span>{t("actions.showCompleted", "Show Completed")}</span>
+                </>
+              )}
+            </Button>
+          )}
           <TaskSearchInput />
         </div>
         <div className="flex items-center gap-2 shrink-0 mr-2">

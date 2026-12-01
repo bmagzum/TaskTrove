@@ -49,7 +49,7 @@ import { handleTaskTimeSlotDrop } from "@/lib/calendar/time-slot-drop"
 import { cn } from "@/lib/utils"
 import type { ProjectViewToolbarProps } from "@/components/task/project-view-toolbar"
 import { ProjectViewToolbar } from "@/components/task/project-view-toolbar"
-import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
+import { settingsAtom, tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import {
   DEFAULT_TASK_DURATION,
   HOUR_SLOT_HEIGHT,
@@ -1274,6 +1274,7 @@ export function CalendarView({
   const [alwaysShow6Rows] = useState(true) // TODO: Extract to view settings when needed
   const addTaskToSection = useAddTaskToSection()
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
+  const allTasks = useAtomValue(tasksAtom)
   const taskById = useAtomValue(taskAtoms.derived.taskById)
   const setSelectedCalendarDate = useSetAtom(selectedCalendarDateAtom)
   const weekStartsOnSetting = settings.uiSettings.weekStartsOn
@@ -1506,11 +1507,30 @@ export function CalendarView({
     return tasks.filter((task) => task.dueDate && isSameDay(task.dueDate, date))
   }
 
+  // Keep tracked timeLogs visible on the Calendar timeline even when a task is completed
+  // and "Hide Completed" filters its planned task card out of `tasks`.
+  const timeLogSourceTasks = useMemo(() => {
+    const byId = new Map<string, Task>()
+    for (const task of tasks) {
+      byId.set(task.id, task)
+    }
+    for (const task of allTasks) {
+      if (byId.has(task.id)) continue
+      if (task.archived) continue
+      if (!task.timeLogs || task.timeLogs.length === 0) continue
+      if (project && task.projectId !== project.id) continue
+      if (task.completed) {
+        byId.set(task.id, task)
+      }
+    }
+    return Array.from(byId.values())
+  }, [allTasks, project, tasks])
+
   const getTimeLogsForDate = useCallback(
     (date: Date): Array<{ task: Task; timeLog: TaskTimeLog }> => {
       const targetDateStr = format(date, "yyyy-MM-dd")
       const entries: Array<{ task: Task; timeLog: TaskTimeLog }> = []
-      for (const task of tasks) {
+      for (const task of timeLogSourceTasks) {
         if (!task.timeLogs || task.timeLogs.length === 0) continue
         for (const timeLog of task.timeLogs) {
           if (timeLog.date === targetDateStr) {
@@ -1520,7 +1540,7 @@ export function CalendarView({
       }
       return entries.sort((a, b) => a.timeLog.startTime.localeCompare(b.timeLog.startTime))
     },
-    [tasks],
+    [timeLogSourceTasks],
   )
 
   const handleEditTimeLog = useCallback((task: Task, timeLog: TaskTimeLog) => {
