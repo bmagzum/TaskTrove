@@ -1,5 +1,5 @@
 # credit to: https://turborepo.com/docs/guides/tools/docker
-FROM --platform=$BUILDPLATFORM node:22-alpine AS base
+FROM node:22-alpine AS base
  
 FROM base AS builder
 RUN apk update
@@ -12,8 +12,7 @@ RUN npm install -g turbo
  
 # Generate a partial monorepo with a pruned lockfile for a target workspace.
 # Assuming "web" is the name entered in the project's package.json: { name: "web" }
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    corepack enable pnpm && turbo prune web --docker
+RUN corepack enable pnpm && turbo prune web --docker
  
 # Add lockfile and package.json's of isolated subworkspace
 FROM base AS installer
@@ -23,13 +22,11 @@ WORKDIR /app
  
 # First install the dependencies (as they change less often)
 COPY --from=builder /app/out/json/ .
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    corepack enable pnpm && pnpm install --frozen-lockfile
+RUN corepack enable pnpm && pnpm install --frozen-lockfile
  
 # Build the project
 COPY --from=builder /app/out/full/ .
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    corepack enable pnpm && pnpm build
+RUN corepack enable pnpm && pnpm build
 
 # for backward compatibility and easier mounting, create a symlink to the data and backups directory
 # symlink will be copied as long as they are inside a directory to be copied (copying symlink alone won't work)
