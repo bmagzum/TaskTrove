@@ -157,16 +157,17 @@ describe("NavUser", () => {
     }
   })
 
-  it("keeps essential local controls and hides upstream community/external links", () => {
+  it("renders Settings, Edit Profile, and Sign out as direct vertical menu items", () => {
     render(
       <TestWrapper>
         <NavUser />
       </TestWrapper>,
     )
 
-    expect(screen.getByTitle("Edit Profile")).toBeInTheDocument()
-    expect(screen.getByTitle("Settings")).toBeInTheDocument()
-    expect(screen.getByTitle("Sign out")).toBeInTheDocument()
+    expect(screen.getByText("Settings")).toBeInTheDocument()
+    expect(screen.getByText("Edit Profile")).toBeInTheDocument()
+    expect(screen.getByText("Sign out")).toBeInTheDocument()
+    expect(screen.queryByTestId("dropdown-label")).not.toBeInTheDocument()
 
     expect(screen.queryByText("Report Bug")).not.toBeInTheDocument()
     expect(screen.queryByText("Github")).not.toBeInTheDocument()
@@ -214,42 +215,34 @@ describe("NavUser", () => {
   })
 
   describe("User Profile Functionality", () => {
-    it("renders clickable profile area with correct accessibility", () => {
+    it("renders clickable Edit Profile menu item", () => {
       render(
         <TestWrapper>
           <NavUser />
         </TestWrapper>,
       )
 
-      // Find the profile area (with title "Edit Profile")
-      const profileArea = screen.getByTitle("Edit Profile")
-      expect(profileArea).toBeInTheDocument()
+      const editProfileItem = screen.getByText("Edit Profile")
+      expect(editProfileItem).toBeInTheDocument()
 
-      // Verify it has the correct cursor style
-      expect(profileArea).toHaveClass("cursor-pointer")
-
-      // Verify it can be clicked without errors
-      fireEvent.click(profileArea)
-      expect(profileArea).toBeInTheDocument()
+      fireEvent.click(editProfileItem)
+      expect(editProfileItem).toBeInTheDocument()
     })
   })
 
   describe("Logout Functionality", () => {
-    it("opens logout confirmation dialog when logout button is clicked", () => {
+    it("opens logout confirmation dialog when Sign out is clicked", () => {
       render(
         <TestWrapper>
           <NavUser />
         </TestWrapper>,
       )
 
-      // Find the logout button (with title "Sign out")
-      const logoutButton = screen.getByTitle("Sign out")
-      expect(logoutButton).toBeInTheDocument()
+      const logoutItem = screen.getByText("Sign out")
+      expect(logoutItem).toBeInTheDocument()
 
-      // Click the logout button
-      fireEvent.click(logoutButton)
+      fireEvent.click(logoutItem)
 
-      // Verify that LogoutConfirmDialog was called with open=true
       expect(mockLogoutConfirmDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           open: true,
@@ -264,15 +257,11 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      // Find and click the logout button
-      const logoutButton = screen.getByTitle("Sign out")
-      fireEvent.click(logoutButton)
+      fireEvent.click(screen.getByText("Sign out"))
 
-      // Now the dialog should be open, find the confirm button
       const confirmButton = screen.getByTestId("logout-confirm-button")
       fireEvent.click(confirmButton)
 
-      // Verify that signOut was called
       const { signOut } = await import("next-auth/react")
       expect(signOut).toHaveBeenCalledTimes(1)
     })
@@ -286,8 +275,7 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      const logoutButton = screen.getByTitle("Sign out")
-      fireEvent.click(logoutButton)
+      fireEvent.click(screen.getByText("Sign out"))
 
       const confirmButton = screen.getByTestId("logout-confirm-button")
       fireEvent.click(confirmButton)
@@ -309,15 +297,11 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      // Find and click the logout button
-      const logoutButton = screen.getByTitle("Sign out")
-      fireEvent.click(logoutButton)
+      fireEvent.click(screen.getByText("Sign out"))
 
-      // Find and click the confirm button
       const confirmButton = screen.getByTestId("logout-confirm-button")
       fireEvent.click(confirmButton)
 
-      // Wait for async signOut to complete and verify that success toast was shown
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith("Signed out")
       })
@@ -330,18 +314,13 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      // Find and click the logout button
-      const logoutButton = screen.getByTitle("Sign out")
-      fireEvent.click(logoutButton)
+      fireEvent.click(screen.getByText("Sign out"))
 
-      // Verify dialog is open
       expect(screen.getByTestId("logout-confirm-dialog")).toBeInTheDocument()
 
-      // Click cancel button
       const cancelButton = screen.getByTestId("logout-cancel-button")
       fireEvent.click(cancelButton)
 
-      // Verify that LogoutConfirmDialog was called with open=false
       expect(mockLogoutConfirmDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           open: false,

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { ChevronsUpDown, LogOut, Settings, AlertTriangle } from "lucide-react"
+import { ChevronsUpDown, LogOut, Settings, User, AlertTriangle } from "lucide-react"
 import { signOut } from "next-auth/react"
 import { toast } from "@/lib/toast"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -10,7 +10,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -195,76 +194,59 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{dropdownTrigger}</DropdownMenuTrigger>
       <DropdownMenuContent
-        className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+        className="w-[--radix-dropdown-menu-trigger-width] min-w-48 rounded-lg"
         side={isMobileApp() ? "bottom" : "right"}
         align="end"
         sideOffset={4}
       >
-        <DropdownMenuLabel className="p-0 font-normal">
-          <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-            <div
-              className="flex items-center gap-2 flex-1 cursor-pointer hover:bg-accent rounded p-1 transition-colors"
-              onClick={openUserProfileDialog}
-              title="Edit Profile"
-            >
-              <UserAvatar
-                username={user.username}
-                avatar={user.avatar}
-                size="sm"
-                showInitials={true}
-                className="ring-2 ring-background"
-              />
-              <div className="grid text-left text-sm leading-tight">
-                <span className="truncate font-semibold">{user.username}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={openSettingsDialog}
-                className="opacity-60 hover:opacity-100 transition-opacity rounded hover:bg-accent p-2"
-                title={t("userMenu.settings", "Settings")}
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleSignOut}
-                className="opacity-60 hover:opacity-100 transition-opacity rounded hover:bg-accent p-2"
-                title={t("userMenu.signOut", "Sign out")}
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </DropdownMenuLabel>
-        {(Boolean(issueBanner) || visibleMenuItems.length > 0) && <DropdownMenuSeparator />}
         {issueBanner}
         {visibleMenuItems.length > 0 && (
-          <DropdownMenuGroup>
-            {visibleMenuItems.map((item, index) => (
-              <DropdownMenuItem
-                key={index}
-                onClick={item.comingSoon ? undefined : item.onClick}
-                className={`cursor-pointer ${item.itemClassName ?? ""}`}
-              >
-                {item.comingSoon ? (
-                  <ComingSoonWrapper
-                    disabled={true}
-                    featureName={item.label}
-                    className="flex items-center w-full"
-                  >
-                    <item.icon className="mr-4 h-4 w-4" />
-                    {item.label}
-                  </ComingSoonWrapper>
-                ) : (
-                  <>
-                    <item.icon className={`mr-2 h-4 w-4 ${item.iconClassName ?? ""}`} />
-                    {item.label}
-                  </>
-                )}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
+          <>
+            <DropdownMenuGroup>
+              {visibleMenuItems.map((item, index) => (
+                <DropdownMenuItem
+                  key={index}
+                  onClick={item.comingSoon ? undefined : item.onClick}
+                  className={`cursor-pointer ${item.itemClassName ?? ""}`}
+                >
+                  {item.comingSoon ? (
+                    <ComingSoonWrapper
+                      disabled={true}
+                      featureName={item.label}
+                      className="flex items-center w-full"
+                    >
+                      <item.icon className="mr-4 h-4 w-4" />
+                      {item.label}
+                    </ComingSoonWrapper>
+                  ) : (
+                    <>
+                      <item.icon className={`mr-2 h-4 w-4 ${item.iconClassName ?? ""}`} />
+                      {item.label}
+                    </>
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
         )}
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={openSettingsDialog} className="cursor-pointer">
+            <Settings className="mr-2 h-4 w-4" />
+            {t("userMenu.settings", "Settings")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={openUserProfileDialog} className="cursor-pointer">
+            <User className="mr-2 h-4 w-4" />
+            {t("userMenu.editProfile", "Edit Profile")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
+            <LogOut className="mr-2 h-4 w-4" />
+            {t("userMenu.signOut", "Sign out")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
