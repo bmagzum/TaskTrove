@@ -85,12 +85,6 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuSeparator: () => <div data-testid="dropdown-separator" />,
 }))
 
-// Mock AboutModal
-vi.mock("@/components/dialogs/about-modal", () => ({
-  AboutModal: ({ open }: { open: boolean; onOpenChange: (open: boolean) => void }) =>
-    open ? <div data-testid="about-modal">About Modal</div> : null,
-}))
-
 // Mock LogoutConfirmDialog
 const mockLogoutConfirmDialog = vi.fn()
 vi.mock("@/components/dialogs/logout-confirm-dialog", () => ({
@@ -163,23 +157,22 @@ describe("NavUser", () => {
     }
   })
 
-  it("includes context menu items in component", () => {
+  it("keeps essential local controls and hides upstream community/external links", () => {
     render(
       <TestWrapper>
         <NavUser />
       </TestWrapper>,
     )
 
-    // Test that the component renders without errors
-    // (The dropdown menu items are rendered in a portal and may not be immediately accessible)
-    const trigger = screen.getByTestId("dropdown-trigger").querySelector("button")
-    expect(trigger).toBeInTheDocument()
+    expect(screen.getByTitle("Edit Profile")).toBeInTheDocument()
+    expect(screen.getByTitle("Settings")).toBeInTheDocument()
+    expect(screen.getByTitle("Sign out")).toBeInTheDocument()
 
-    // Test clicking the button doesn't throw errors
-    if (trigger) {
-      fireEvent.click(trigger)
-      expect(trigger).toBeInTheDocument()
-    }
+    expect(screen.queryByText("Report Bug")).not.toBeInTheDocument()
+    expect(screen.queryByText("Github")).not.toBeInTheDocument()
+    expect(screen.queryByText("Community")).not.toBeInTheDocument()
+    expect(screen.queryByText("Install App")).not.toBeInTheDocument()
+    expect(screen.queryByText("About")).not.toBeInTheDocument()
   })
 
   it("renders fallback avatar when no avatar provided", async () => {

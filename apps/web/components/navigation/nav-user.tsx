@@ -1,17 +1,7 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
-import {
-  Info,
-  Bug,
-  ChevronsUpDown,
-  LogOut,
-  Settings,
-  Download,
-  CheckCircle2,
-  AlertTriangle,
-} from "lucide-react"
-import { SiGithub, SiDiscord } from "@icons-pack/react-simple-icons"
+import React, { useState } from "react"
+import { ChevronsUpDown, LogOut, Settings, AlertTriangle } from "lucide-react"
 import { signOut } from "next-auth/react"
 import { toast } from "@/lib/toast"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -25,17 +15,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/custom/sidebar"
-import { AboutModal } from "@/components/dialogs/about-modal"
 import { useTranslation } from "@tasktrove/i18n"
 import { userAtom } from "@tasktrove/atoms/data/base/atoms"
 import { openSettingsDialogAtom, openUserProfileDialogAtom } from "@tasktrove/atoms/ui/dialogs"
 import { ComingSoonWrapper } from "@/components/ui/coming-soon-wrapper"
 import { LogoutConfirmDialog } from "@/components/dialogs/logout-confirm-dialog"
-import { showPWAInstallPrompt, isPWA, refreshBrowser } from "@tasktrove/dom-utils"
+import { refreshBrowser } from "@tasktrove/dom-utils"
 import { UserAvatar } from "@/components/ui/custom/user-avatar"
 import { RoleBadge } from "@/components/navigation/role-badge"
 import { isMobileApp } from "@/lib/utils/env"
-import { GITHUB_REPO_NAME, GITHUB_REPO_OWNER } from "@/lib/constants/default"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 interface ContextMenuItem {
@@ -73,9 +61,7 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
   // Translation setup
   const { t } = useTranslation("navigation")
 
-  const [aboutModalOpen, setAboutModalOpen] = useState(false)
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
-  const [isRunningAsPWA, setIsRunningAsPWA] = useState(false)
   const [issueDialogOpen, setIssueDialogOpen] = useState(false)
   const [issueDialogIssue, setIssueDialogIssue] = useState<NavUserIssue | null>(null)
   const openSettingsDialog = useSetAtom(openSettingsDialogAtom)
@@ -83,11 +69,6 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
 
   // Get user data from atom
   const user = useAtomValue(userAtom)
-
-  // Check if running as PWA
-  useEffect(() => {
-    setIsRunningAsPWA(isPWA())
-  }, [])
 
   const issues = Array.isArray(issue) ? issue.filter(Boolean) : issue ? [issue] : []
   const primaryIssue = issues[0]
@@ -181,44 +162,7 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
     refreshBrowser()
   }
 
-  const githubRepoUrl = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}`
-  const githubDiscussionsUrl = `${githubRepoUrl}/discussions`
-
-  const contextMenuItems: ContextMenuItem[] = [
-    {
-      icon: Bug,
-      label: t("userMenu.reportBug", "Report Bug"),
-      onClick: () => window.open(githubDiscussionsUrl, "_blank"),
-    },
-    {
-      icon: SiGithub,
-      label: t("userMenu.github", "Github"),
-      onClick: () => window.open(githubRepoUrl, "_blank"),
-    },
-    {
-      icon: SiDiscord,
-      label: t("userMenu.community", "Community"),
-      onClick: () => window.open("https://discord.gg/ePRuB68Wsh", "_blank"),
-    },
-    {
-      icon: Download,
-      label: t("userMenu.installApp", "Install App"),
-      onClick: showPWAInstallPrompt,
-    },
-    {
-      icon: Info,
-      label: t("userMenu.about", "About"),
-      onClick: () => setAboutModalOpen(true),
-    },
-  ]
-
-  const allMenuItems = extraMenuItems?.length
-    ? [...extraMenuItems, ...contextMenuItems]
-    : contextMenuItems
-
-  const visibleMenuItems = isMobileApp()
-    ? allMenuItems.filter((item) => item.icon !== Download)
-    : allMenuItems
+  const visibleMenuItems: ContextMenuItem[] = extraMenuItems?.length ? [...extraMenuItems] : []
 
   const dropdownTrigger = isMobileApp() ? (
     <div className="relative">
@@ -292,12 +236,11 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
             </div>
           </div>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
+        {(Boolean(issueBanner) || visibleMenuItems.length > 0) && <DropdownMenuSeparator />}
         {issueBanner}
-        <DropdownMenuGroup>
-          {visibleMenuItems.map((item, index) => {
-            const isInstallAppItem = item.icon === Download
-            return (
+        {visibleMenuItems.length > 0 && (
+          <DropdownMenuGroup>
+            {visibleMenuItems.map((item, index) => (
               <DropdownMenuItem
                 key={index}
                 onClick={item.comingSoon ? undefined : item.onClick}
@@ -316,15 +259,12 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
                   <>
                     <item.icon className={`mr-2 h-4 w-4 ${item.iconClassName ?? ""}`} />
                     {item.label}
-                    {isInstallAppItem && isRunningAsPWA && (
-                      <CheckCircle2 className="ml-auto h-4 w-4 text-green-500" />
-                    )}
                   </>
                 )}
               </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuGroup>
+            ))}
+          </DropdownMenuGroup>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -339,7 +279,6 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
         dropdown
       )}
 
-      <AboutModal open={aboutModalOpen} onOpenChange={setAboutModalOpen} />
       {issueDialogIssue?.details && (
         <Dialog open={issueDialogOpen} onOpenChange={setIssueDialogOpen}>
           <DialogContent className="max-w-xl">
