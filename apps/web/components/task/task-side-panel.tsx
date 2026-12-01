@@ -64,7 +64,7 @@ import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/el
 import { useResetSortOnDrag } from "@/hooks/use-reset-sort-on-drag"
 
 // Constants
-const SIDE_PANEL_WIDTH = 320 // 320px = w-80 in Tailwind
+const SIDE_PANEL_WIDTH = 420 // Comfortable reading/editing width in overlay mode
 
 // Custom draggable component for side panel task dragging
 function SidePanelDragHandle({

@@ -43,10 +43,15 @@ export function TaskViewSidePanelLayout({
   const { showSidePanel } = useAtomValue(currentViewStateAtom)
   const selectedTask = useAtomValue(selectedTaskAtom)
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom)
+  const effectiveSidePanelWidth = Math.min(
+    SIDE_PANEL_WIDTH_MAX,
+    Math.max(SIDE_PANEL_WIDTH_MIN, sidePanelWidth),
+  )
   const updateGlobalViewOptions = useSetAtom(updateGlobalViewOptionsAtom)
   const setViewOptions = useSetAtom(setViewOptionsAtom)
   const isMobile = useIsMobile()
   const panelGroupRef = useRef<ResizablePanelGroupHandle | null>(null)
+  const isSyncingLayoutRef = useRef(false)
 
   // Panel is open only when the user wants it visible AND there is a selected task
   const isPanelOpen = showSidePanel && Boolean(selectedTask)
@@ -69,24 +74,28 @@ export function TaskViewSidePanelLayout({
       return undefined
     }
 
+    isSyncingLayoutRef.current = true
     frame = window.requestAnimationFrame(() => {
-      const mainSize = isPanelOpen ? 100 - sidePanelWidth : 100
-      const panelSize = isPanelOpen ? sidePanelWidth : 0
+      const mainSize = isPanelOpen ? 100 - effectiveSidePanelWidth : 100
+      const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
       try {
         groupWithLayout.setLayout([mainSize, panelSize])
       } catch (error) {
         if (process.env.NODE_ENV !== "production") {
           console.warn("Failed to update side panel layout", error)
         }
+      } finally {
+        isSyncingLayoutRef.current = false
       }
     })
 
     return () => {
+      isSyncingLayoutRef.current = false
       if (frame) {
         window.cancelAnimationFrame(frame)
       }
     }
-  }, [isPanelOpen, sidePanelWidth, isMobile])
+  }, [isPanelOpen, effectiveSidePanelWidth, isMobile])
 
   const handleClosePanel = useCallback(() => {
     setViewOptions({ showSidePanel: false })
@@ -94,12 +103,18 @@ export function TaskViewSidePanelLayout({
 
   const handlePanelResize = useCallback(
     (sizes: number[]) => {
-      if (!isPanelOpen) return
+      if (!isPanelOpen || isSyncingLayoutRef.current) return
       if (sizes.length >= 2 && sizes[1] !== undefined) {
-        updateGlobalViewOptions({ sidePanelWidth: sizes[1] })
+        const clampedWidth = Math.min(
+          SIDE_PANEL_WIDTH_MAX,
+          Math.max(SIDE_PANEL_WIDTH_MIN, Math.round(sizes[1])),
+        )
+        if (clampedWidth !== effectiveSidePanelWidth) {
+          updateGlobalViewOptions({ sidePanelWidth: clampedWidth })
+        }
       }
     },
-    [isPanelOpen, updateGlobalViewOptions],
+    [effectiveSidePanelWidth, isPanelOpen, updateGlobalViewOptions],
   )
 
   const renderSidePanel = (variant?: "resizable") => (
@@ -130,15 +145,15 @@ export function TaskViewSidePanelLayout({
         onLayout={handlePanelResize}
       >
         <ResizablePanel
-          defaultSize={isPanelOpen ? 100 - sidePanelWidth : 100}
-          minSize={SIDE_PANEL_WIDTH_MIN}
-          maxSize={isPanelOpen ? SIDE_PANEL_WIDTH_MAX : 100}
+          defaultSize={isPanelOpen ? 100 - effectiveSidePanelWidth : 100}
+          minSize={20}
+          maxSize={isPanelOpen ? 100 - SIDE_PANEL_WIDTH_MIN : 100}
         >
           <div className={cn("h-full", contentClasses)}>{children}</div>
         </ResizablePanel>
         <ResizableHandle withHandle={false} className={cn(!isPanelOpen && "hidden")} />
         <ResizablePanel
-          defaultSize={isPanelOpen ? sidePanelWidth : 0}
+          defaultSize={isPanelOpen ? effectiveSidePanelWidth : 0}
           minSize={isPanelOpen ? SIDE_PANEL_WIDTH_MIN : 0}
           maxSize={isPanelOpen ? SIDE_PANEL_WIDTH_MAX : 0}
           className={cn(!isPanelOpen && "max-w-0 min-w-0 overflow-hidden")}

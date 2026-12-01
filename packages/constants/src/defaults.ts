@@ -96,9 +96,9 @@ export const DEFAULT_ACTIVE_FILTERS = {
 };
 
 /** Side panel width constraints (percentages) */
-export const SIDE_PANEL_WIDTH_MIN = 20;
+export const SIDE_PANEL_WIDTH_MIN = 30;
 export const SIDE_PANEL_WIDTH_MAX = 80;
-export const SIDE_PANEL_WIDTH_DEFAULT = 25;
+export const SIDE_PANEL_WIDTH_DEFAULT = 35;
 
 /** Primary app sidebar width constraints (pixels) */
 export const SIDEBAR_WIDTH_PX_MIN = 250;

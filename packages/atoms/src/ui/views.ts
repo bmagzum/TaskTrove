@@ -16,6 +16,9 @@ import {
 import {
   DEFAULT_ACTIVE_FILTERS,
   STANDARD_VIEW_IDS,
+  SIDE_PANEL_WIDTH_DEFAULT,
+  SIDE_PANEL_WIDTH_MAX,
+  SIDE_PANEL_WIDTH_MIN,
   SIDEBAR_WIDTH_PX_DEFAULT,
   SIDEBAR_WIDTH_PX_MAX,
   SIDEBAR_WIDTH_PX_MIN,
@@ -700,11 +703,19 @@ export const activeFilterCountAtom = atom<number>((get) => {
 activeFilterCountAtom.debugLabel = "activeFilterCountAtom";
 
 /**
- * Side panel width as percentage (20-80%, default 25%)
- * Used for ResizablePanel components across views
+ * Side panel width as percentage (30-80%, default 35%)
+ * Clamped to the current min/max bounds so narrow cached values in localStorage
+ * do not force the panel open too thin.
  */
 export const sidePanelWidthAtom = atom<number>((get) => {
-  return get(globalViewOptionsAtom).sidePanelWidth;
+  const rawWidth = get(globalViewOptionsAtom).sidePanelWidth;
+  if (typeof rawWidth !== "number" || Number.isNaN(rawWidth)) {
+    return SIDE_PANEL_WIDTH_DEFAULT;
+  }
+  return Math.min(
+    SIDE_PANEL_WIDTH_MAX,
+    Math.max(SIDE_PANEL_WIDTH_MIN, rawWidth),
+  );
 });
 sidePanelWidthAtom.debugLabel = "sidePanelWidthAtom";
 
