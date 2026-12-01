@@ -48,6 +48,7 @@ interface AllDaySectionProps {
   sortedTaskIds?: TaskId[]
   className?: string
   showAddButton?: boolean
+  compact?: boolean
 }
 
 export function AllDaySection({
@@ -63,6 +64,7 @@ export function AllDaySection({
   sortedTaskIds,
   className,
   showAddButton = true,
+  compact = false,
 }: AllDaySectionProps) {
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({})
   const columnCount = Math.max(weekDays.length, 1)
@@ -86,10 +88,25 @@ export function AllDaySection({
   }, [])
 
   return (
-    <div className={cn("flex border-b border-border bg-card/95 min-h-[50px]", className)}>
+    <div
+      className={cn(
+        "flex border-b border-border bg-card/95",
+        compact ? "min-h-[32px]" : "min-h-[50px]",
+        className,
+      )}
+    >
       {/* Time column spacer */}
-      <div className="w-10 sm:w-12 p-2 border-r border-border bg-muted/30">
-        <div className="text-xs font-medium text-center text-foreground/80">All Day</div>
+      <div
+        className={cn("w-10 sm:w-12 border-r border-border bg-muted/30", compact ? "p-1" : "p-2")}
+      >
+        <div
+          className={cn(
+            "font-medium text-center text-foreground/80",
+            compact ? "text-[10px]" : "text-xs",
+          )}
+        >
+          All Day
+        </div>
       </div>
 
       {/* All-day tasks container - width driven by parent scroller */}
@@ -117,7 +134,7 @@ export function AllDaySection({
             const hiddenCount = hiddenTasks + hiddenExtras
 
             const itemContainerClasses = cn(
-              "space-y-1",
+              compact ? "space-y-0.5" : "space-y-1",
               isExpanded ? "max-h-none overflow-visible" : "max-h-[100px] overflow-y-auto",
             )
 
@@ -139,7 +156,7 @@ export function AllDaySection({
                 })}
                 className={cn(
                   "border-r border-border last:border-r-0 relative group",
-                  !isMobileApp() && "p-1",
+                  !isMobileApp() && (compact ? "p-0.5" : "p-1"),
                 )}
               >
                 {showAddButton && (
@@ -192,6 +209,7 @@ export function AllDaySection({
                           variant="calendar"
                           showProjectBadge={false}
                           sortedTaskIds={sortedTaskIds}
+                          className={compact ? "text-[11px] leading-tight py-0" : undefined}
                         />
                       </DraggableTaskElement>
                     </DropTargetWrapper>

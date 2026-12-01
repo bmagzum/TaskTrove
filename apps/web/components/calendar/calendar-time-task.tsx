@@ -52,6 +52,8 @@ interface CalendarTimeTaskProps {
   columnCount?: number
   zIndex: number
   className?: string
+  compact?: boolean
+  pixelsPerMinute?: number
   sortedTaskIds?: TaskId[]
   getRangeTaskIds?: (startTaskId: TaskId, endTaskId: TaskId) => TaskId[] | null
 }
@@ -68,6 +70,8 @@ export function CalendarTimeTask({
   columnCount = 1,
   zIndex,
   className,
+  compact = false,
+  pixelsPerMinute = PIXELS_PER_MINUTE,
   sortedTaskIds,
   getRangeTaskIds,
 }: CalendarTimeTaskProps) {
@@ -105,15 +109,15 @@ export function CalendarTimeTask({
 
   const baseRange = useMemo<TimeRangeMinutes>(
     () => ({
-      startMinutes: top / PIXELS_PER_MINUTE,
-      endMinutes: (top + height) / PIXELS_PER_MINUTE,
+      startMinutes: top / pixelsPerMinute,
+      endMinutes: (top + height) / pixelsPerMinute,
     }),
-    [height, top],
+    [height, pixelsPerMinute, top],
   )
 
   const resizeState = useTimeBlockResize({
     range: baseRange,
-    pixelsPerMinute: PIXELS_PER_MINUTE,
+    pixelsPerMinute,
     minMinutes: timeLog ? 1 : MINUTES_PER_SUBSLOT,
     maxMinutes: MINUTES_PER_DAY,
     onResizeStart: () => {
@@ -177,18 +181,31 @@ export function CalendarTimeTask({
     [getRangeTaskIds, handleMultiSelectClick, isResizing, sortedTaskIds, task, toggleTaskPanel],
   )
 
-  const displayTop = displayRange.startMinutes * PIXELS_PER_MINUTE
+  const displayTop = displayRange.startMinutes * pixelsPerMinute
   const displayHeight =
-    Math.max(0, displayRange.endMinutes - displayRange.startMinutes) * PIXELS_PER_MINUTE
+    Math.max(0, displayRange.endMinutes - displayRange.startMinutes) * pixelsPerMinute
 
   const durationLabel = useMemo(() => {
-    const displayMinutes = Math.round(displayHeight / PIXELS_PER_MINUTE)
+    const displayMinutes = Math.round(displayHeight / pixelsPerMinute)
     if (displayMinutes <= 0) return null
     return formatLoggedDuration(displayMinutes * 60)
-  }, [displayHeight])
+  }, [displayHeight, pixelsPerMinute])
 
   const resizeHandleSize = "h-1"
-  const isCompactTask = displayHeight <= 24
+  const isCompactTask = compact || displayHeight <= 24
+
+  const startTimeLabel = useMemo(() => {
+    const startMins = Math.round(displayRange.startMinutes)
+    const formatPattern = use24HourTime ? "HH:mm" : "h:mm a"
+    const startDate = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      Math.floor(startMins / 60),
+      startMins % 60,
+    )
+    return format(startDate, formatPattern)
+  }, [date, displayRange.startMinutes, use24HourTime])
 
   const timeSpanLabel = useMemo(() => {
     const startMins = Math.round(displayRange.startMinutes)
@@ -243,7 +260,7 @@ export function CalendarTimeTask({
       style={{
         top: `${displayTop}px`,
         height: `${displayHeight}px`,
-        minHeight: "16px",
+        minHeight: compact ? "14px" : "16px",
         left: `${columnLeft}%`,
         width: `${columnWidth}%`,
         zIndex,
@@ -291,8 +308,8 @@ export function CalendarTimeTask({
             className={cn(
               "h-full flex relative overflow-hidden",
               isCompactTask
-                ? "items-center px-1 py-0 text-[10px] leading-3"
-                : "px-1.5 py-0.5 text-xs flex-col justify-between",
+                ? "items-start justify-start px-1 py-0.5 text-[10px] leading-3"
+                : "px-1.5 py-0.5 text-xs flex-col justify-start",
               isLoggedBlock
                 ? "bg-primary/10 dark:bg-primary/15 border border-dashed border-primary/50"
                 : "ring-[0.5px] ring-primary/20",
@@ -325,14 +342,15 @@ export function CalendarTimeTask({
                     <TaskCheckbox
                       checked={task.completed}
                       onCheckedChange={() => toggleTask(task.id)}
-                      className="h-3 w-3"
+                      className={compact ? "h-2.5 w-2.5" : "h-3 w-3"}
                     />
                   </span>
                 )}
                 <span className="font-medium truncate">{task.title}</span>
                 <span className="text-[10px] text-muted-foreground truncate">
-                  {timeSpanLabel}
-                  {durationLabel ? ` · ${durationLabel}` : ""}
+                  {compact
+                    ? startTimeLabel
+                    : `${timeSpanLabel}${durationLabel ? ` · ${durationLabel}` : ""}`}
                 </span>
               </div>
             ) : (
@@ -370,7 +388,7 @@ export function CalendarTimeTask({
                 }}
                 aria-label="Edit logged time"
                 title="Edit logged time"
-                className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/calendar-task:opacity-100 transition-opacity p-0.5 rounded bg-background/80 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer z-30"
+                className="absolute right-1 top-0.5 opacity-0 group-hover/calendar-task:opacity-100 transition-opacity p-0.5 rounded bg-background/80 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer z-30"
               >
                 <Pencil className="h-2.5 w-2.5" />
               </button>

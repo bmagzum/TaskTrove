@@ -34,7 +34,7 @@ import { CalendarTimeTask } from "@/components/calendar/calendar-time-task"
 import { WeekMonthPicker } from "@/components/calendar/week-month-picker"
 import type { CalendarViewMode } from "@tasktrove/types/calendar"
 import { updateQuickAddTaskAtom } from "@tasktrove/atoms/ui/dialogs"
-import { selectedCalendarDateAtom } from "@tasktrove/atoms/ui/views"
+import { currentViewStateAtom, selectedCalendarDateAtom } from "@tasktrove/atoms/ui/views"
 import { TaskViewSidePanelLayout } from "@/components/task/task-view-side-panel-layout"
 import { taskAtoms } from "@tasktrove/atoms/core/tasks"
 import { useAddTaskToSection } from "@/hooks/use-add-task-to-section"
@@ -77,6 +77,7 @@ import { ManualTimeLogDialog } from "@/components/dialogs/manual-time-log-dialog
 import {
   buildUpdateTimeLogRequest,
   formatLoggedDuration,
+  formatTimeDisplay,
   formatTimeSpan,
   timeStringToMinutes,
 } from "@/lib/utils/timer-session-logger"
@@ -231,8 +232,14 @@ export function CalendarModeToggle({
 // TIME GRID UTILITIES AND COMPONENTS
 // =============================================================================
 
+const COMPACT_HOUR_SLOT_HEIGHT = 40
+
 // Calculate task position within the time grid
-const calculateTaskPosition = (task: Task, date: Date): CalendarTaskPosition | null => {
+const calculateTaskPosition = (
+  task: Task,
+  date: Date,
+  pixelsPerMinute: number = PIXELS_PER_MINUTE,
+): CalendarTaskPosition | null => {
   if (!task.dueTime || !task.dueDate) return null
 
   // Check if task is for this date
@@ -244,12 +251,12 @@ const calculateTaskPosition = (task: Task, date: Date): CalendarTaskPosition | n
   }
 
   // Calculate position and height based on fixed pixel scale
-  const top = startMinutes * PIXELS_PER_MINUTE
+  const top = startMinutes * pixelsPerMinute
 
   const durationMinutes = task.estimation
     ? Math.max(0, task.estimation / 60)
     : DEFAULT_TASK_DURATION / 60
-  const height = Math.max(1, durationMinutes * PIXELS_PER_MINUTE)
+  const height = Math.max(1, durationMinutes * pixelsPerMinute)
   const endMinutes = Math.min(MINUTES_PER_DAY, startMinutes + durationMinutes)
 
   return {
@@ -270,6 +277,7 @@ const calculateTimeLogPosition = (
   task: Task,
   timeLog: TaskTimeLog,
   date: Date,
+  pixelsPerMinute: number = PIXELS_PER_MINUTE,
 ): CalendarTaskPosition | null => {
   if (timeLog.date !== format(date, "yyyy-MM-dd")) return null
 
@@ -282,8 +290,8 @@ const calculateTimeLogPosition = (
       ? parsedEnd - startMinutes
       : Math.max(1, timeLog.durationSeconds / 60)
 
-  const top = startMinutes * PIXELS_PER_MINUTE
-  const height = Math.max(1, durationMinutes * PIXELS_PER_MINUTE)
+  const top = startMinutes * pixelsPerMinute
+  const height = Math.max(1, durationMinutes * pixelsPerMinute)
   const endMinutes = Math.min(MINUTES_PER_DAY, startMinutes + durationMinutes)
 
   return {
@@ -379,9 +387,13 @@ const layoutOverlappingItems = <T extends OverlapLayoutItem>(items: T[]): T[] =>
 // Current time indicator component
 interface CurrentTimeIndicatorProps {
   isToday: boolean
+  pixelsPerMinute?: number
 }
 
-function CurrentTimeIndicator({ isToday }: CurrentTimeIndicatorProps) {
+function CurrentTimeIndicator({
+  isToday,
+  pixelsPerMinute = PIXELS_PER_MINUTE,
+}: CurrentTimeIndicatorProps) {
   const settings = useAtomValue(settingsAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   const [now, setNow] = useState(() => new Date())
@@ -400,9 +412,9 @@ function CurrentTimeIndicator({ isToday }: CurrentTimeIndicatorProps) {
 
   if (!isToday) return null
 
-  // Use exact local wall-clock minutes * PIXELS_PER_MINUTE so the red line matches
-  // the 60px box-border hour rows and logged time blocks to the exact pixel.
-  const currentTimePosition = (now.getHours() * 60 + now.getMinutes()) * PIXELS_PER_MINUTE
+  // Use exact local wall-clock minutes * pixelsPerMinute so the red line matches
+  // the hour rows and logged time blocks to the exact pixel in both normal and compact modes.
+  const currentTimePosition = (now.getHours() * 60 + now.getMinutes()) * pixelsPerMinute
 
   return (
     <div
@@ -450,6 +462,7 @@ interface WeekTimeGridProps {
   project?: Project
   onWeekSlotLongPress?: (date: Date, hour: number) => void
   showCornerAddButtons: boolean
+  compact?: boolean
   minWidth?: number
   extension?: CalendarViewExtensionRuntime
   canDropForTarget?: (params: {
@@ -471,6 +484,7 @@ export function WeekTimeGrid({
   project,
   onWeekSlotLongPress,
   showCornerAddButtons,
+  compact = false,
   minWidth,
   extension,
   canDropForTarget,
@@ -480,6 +494,8 @@ export function WeekTimeGrid({
   const settings = useAtomValue(settingsAtom)
   const draggingEventId = useAtomValue(draggingEventIdAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const hourSlotHeight = compact ? COMPACT_HOUR_SLOT_HEIGHT : HOUR_SLOT_HEIGHT
+  const pixelsPerMinute = hourSlotHeight / MINUTES_PER_HOUR
   // Task creation hooks
   const addTaskToSection = useAddTaskToSection()
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
@@ -537,14 +553,17 @@ export function WeekTimeGrid({
     endMinutes: number
   } | null>(null)
 
-  const getMinutesFromClientY = useCallback((clientY: number) => {
-    const grid = gridRef.current
-    if (!grid) return 0
-    const rect = grid.getBoundingClientRect()
-    const rawMinutes = (clientY - rect.top) / PIXELS_PER_MINUTE
-    const clamped = Math.min(Math.max(rawMinutes, 0), MINUTES_PER_DAY)
-    return Math.floor(clamped / MINUTES_PER_SUBSLOT) * MINUTES_PER_SUBSLOT
-  }, [])
+  const getMinutesFromClientY = useCallback(
+    (clientY: number) => {
+      const grid = gridRef.current
+      if (!grid) return 0
+      const rect = grid.getBoundingClientRect()
+      const rawMinutes = (clientY - rect.top) / pixelsPerMinute
+      const clamped = Math.min(Math.max(rawMinutes, 0), MINUTES_PER_DAY)
+      return Math.floor(clamped / MINUTES_PER_SUBSLOT) * MINUTES_PER_SUBSLOT
+    },
+    [pixelsPerMinute],
+  )
 
   const handleCreatePointerMove = useCallback(
     (event: PointerEvent) => {
@@ -824,12 +843,12 @@ export function WeekTimeGrid({
 
     // Calculate positions for scheduled timed tasks
     const scheduledPositions: CalendarTaskPosition[] = timedTasks
-      .map((task) => calculateTaskPosition(task, day))
+      .map((task) => calculateTaskPosition(task, day, pixelsPerMinute))
       .filter((task): task is CalendarTaskPosition => task !== null)
 
     // Calculate positions for non-overwriting logged time blocks
     const timeLogPositions: CalendarTaskPosition[] = (getTimeLogsForDate?.(day) ?? [])
-      .map(({ task, timeLog }) => calculateTimeLogPosition(task, timeLog, day))
+      .map(({ task, timeLog }) => calculateTimeLogPosition(task, timeLog, day, pixelsPerMinute))
       .filter((pos): pos is CalendarTaskPosition => pos !== null)
 
     const positionedTasks = layoutOverlappingItems([
@@ -963,8 +982,8 @@ export function WeekTimeGrid({
             item,
             startMinutes: safeStart,
             endMinutes: safeEnd,
-            top: safeStart * PIXELS_PER_MINUTE,
-            height: Math.max(1, (safeEnd - safeStart) * PIXELS_PER_MINUTE),
+            top: safeStart * pixelsPerMinute,
+            height: Math.max(1, (safeEnd - safeStart) * pixelsPerMinute),
             columnIndex: 0,
             columnCount: 1,
             zIndex: 5,
@@ -977,7 +996,7 @@ export function WeekTimeGrid({
     })
 
     return map
-  }, [extension?.timeGridItemsByDate, weekDays])
+  }, [extension?.timeGridItemsByDate, pixelsPerMinute, weekDays])
 
   const subSlotOffsets = useMemo(
     () => Array.from({ length: SUBSLOTS_PER_HOUR }, (_, index) => index * MINUTES_PER_SUBSLOT),
@@ -1014,13 +1033,17 @@ export function WeekTimeGrid({
               maxExtras={extension?.allDayMaxVisibleEventsPerDay}
               sortedTaskIds={allDaySortedTaskIds}
               className={isHeaderScrolled ? "shadow-md" : undefined}
+              compact={compact}
             />
           </div>
 
           {/* Time Grid - Simplified structure */}
           <div ref={gridRef} className="relative">
             {/* Current Time Indicator */}
-            <CurrentTimeIndicator isToday={weekDays.some((day) => isToday(day))} />
+            <CurrentTimeIndicator
+              isToday={weekDays.some((day) => isToday(day))}
+              pixelsPerMinute={pixelsPerMinute}
+            />
 
             {timeSlots.map((slot) => (
               <div
@@ -1028,11 +1051,21 @@ export function WeekTimeGrid({
                 ref={getSlotRef(slot.hour)}
                 data-slot-index={slot.hour}
                 className="flex border-b border-border/50 box-border"
-                style={{ height: `${HOUR_SLOT_HEIGHT}px` }}
+                style={{ height: `${hourSlotHeight}px` }}
               >
                 {/* Time Label */}
-                <div className="w-10 sm:w-12 flex-shrink-0 p-1 text-right border-r border-border bg-muted/20">
-                  <div className="text-xs font-medium leading-tight text-foreground/80">
+                <div
+                  className={cn(
+                    "w-10 sm:w-12 flex-shrink-0 text-right border-r border-border bg-muted/20",
+                    compact ? "p-0.5" : "p-1",
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "font-medium leading-tight text-foreground/80",
+                      compact ? "text-[11px]" : "text-xs",
+                    )}
+                  >
                     {slot.label}
                   </div>
                 </div>
@@ -1124,11 +1157,11 @@ export function WeekTimeGrid({
                           <div
                             className="absolute left-0 right-0 rounded-sm bg-primary/15 border border-primary/40 pointer-events-none"
                             style={{
-                              top: `${createDraft.startMinutes * PIXELS_PER_MINUTE}px`,
+                              top: `${createDraft.startMinutes * pixelsPerMinute}px`,
                               height: `${Math.max(
                                 1,
                                 (createDraft.endMinutes - createDraft.startMinutes) *
-                                  PIXELS_PER_MINUTE,
+                                  pixelsPerMinute,
                               )}px`,
                             }}
                           />
@@ -1188,6 +1221,8 @@ export function WeekTimeGrid({
                             columnIndex={taskPos.columnIndex}
                             columnCount={taskPos.columnCount}
                             zIndex={taskPos.zIndex + 10}
+                            compact={compact}
+                            pixelsPerMinute={pixelsPerMinute}
                             sortedTaskIds={timeGridSortedTaskIds}
                             getRangeTaskIds={getTimeGridRangeTaskIds}
                           />
@@ -1240,6 +1275,8 @@ export function CalendarView({
   wrapWithSidePanelLayout = true,
 }: CalendarViewProps) {
   const settings = useAtomValue(settingsAtom)
+  const currentViewState = useAtomValue(currentViewStateAtom)
+  const compactView = Boolean(currentViewState.compactView)
   const showCornerAddButtons =
     (layoutOptions?.showCornerAddButtons ?? !isMobileApp()) && !isMobileApp()
   const [currentDate, setCurrentDate] = useState(controlledCurrentDate ?? new Date())
@@ -1835,6 +1872,7 @@ export function CalendarView({
                 project={project}
                 onWeekSlotLongPress={onWeekSlotLongPress}
                 showCornerAddButtons={showCornerAddButtons}
+                compact={compactView}
                 extension={extension}
                 canDropForTarget={canDropForTarget}
               />
@@ -2023,7 +2061,13 @@ export function CalendarView({
                                     placement="top-right"
                                   />
                                 )}
-                                <div className="mb-0.5 text-xs lg:text-sm font-semibold">
+                                <div
+                                  className={
+                                    compactView
+                                      ? "mb-0 text-[11px] font-semibold"
+                                      : "mb-0.5 text-xs lg:text-sm font-semibold"
+                                  }
+                                >
                                   <button
                                     type="button"
                                     data-calendar-day-button="true"
@@ -2040,7 +2084,13 @@ export function CalendarView({
                                     }}
                                   >
                                     {isTodayDate ? (
-                                      <span className="inline-flex h-5 w-5 lg:h-6 lg:w-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold">
+                                      <span
+                                        className={
+                                          compactView
+                                            ? "inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-semibold"
+                                            : "inline-flex h-5 w-5 lg:h-6 lg:w-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"
+                                        }
+                                      >
                                         {formatDayOfMonthLabel(day)}
                                       </span>
                                     ) : (
@@ -2091,6 +2141,9 @@ export function CalendarView({
                                         taskId={task.id}
                                         variant="calendar"
                                         showProjectBadge={false}
+                                        className={
+                                          compactView ? "text-[11px] leading-tight py-0" : undefined
+                                        }
                                       />
                                     </DraggableTaskElement>
                                   ))}
@@ -2122,6 +2175,11 @@ export function CalendarView({
                                             taskId={item.task.id}
                                             variant="calendar"
                                             showProjectBadge={false}
+                                            className={
+                                              compactView
+                                                ? "text-[11px] leading-tight py-0"
+                                                : undefined
+                                            }
                                           />
                                         </DraggableTaskElement>
                                       ),
@@ -2148,6 +2206,11 @@ export function CalendarView({
                                             taskId={task.id}
                                             variant="calendar"
                                             showProjectBadge={false}
+                                            className={
+                                              compactView
+                                                ? "text-[11px] leading-tight py-0"
+                                                : undefined
+                                            }
                                           />
                                         </DraggableTaskElement>
                                       ))}
@@ -2170,15 +2233,22 @@ export function CalendarView({
                                           handleEditTimeLog(task, timeLog)
                                         }}
                                         title={`${task.title} · ${formatTimeSpan(timeLog.startTime, timeLog.endTime, use24HourTime)} · ${formatLoggedDuration(timeLog.durationSeconds)}`}
-                                        className="w-full flex items-center gap-1 text-left px-1.5 py-0.5 rounded text-[10px] leading-tight bg-primary/10 hover:bg-primary/20 text-foreground border border-dashed border-primary/50 truncate cursor-pointer transition-colors"
+                                        className={cn(
+                                          "w-full flex items-center gap-1 text-left rounded leading-tight bg-primary/10 hover:bg-primary/20 text-foreground border border-dashed border-primary/50 truncate cursor-pointer transition-colors",
+                                          compactView
+                                            ? "px-1 py-0 text-[9px]"
+                                            : "px-1.5 py-0.5 text-[10px]",
+                                        )}
                                       >
                                         <Clock className="h-2.5 w-2.5 flex-shrink-0 text-primary" />
                                         <span className="font-medium flex-shrink-0">
-                                          {formatTimeSpan(
-                                            timeLog.startTime,
-                                            timeLog.endTime,
-                                            use24HourTime,
-                                          )}
+                                          {compactView
+                                            ? formatTimeDisplay(timeLog.startTime, use24HourTime)
+                                            : formatTimeSpan(
+                                                timeLog.startTime,
+                                                timeLog.endTime,
+                                                use24HourTime,
+                                              )}
                                         </span>
                                         <span className="text-muted-foreground truncate">
                                           {task.title}
