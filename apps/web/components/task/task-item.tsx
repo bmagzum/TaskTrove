@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useSetAtom, useAtomValue } from "jotai"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
 import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
@@ -10,7 +10,6 @@ import { LinkifiedEditableDiv } from "@/components/ui/custom/linkified-editable-
 import { MarkdownEditableDiv } from "@/components/ui/custom/markdown-editable-div"
 import { MaterialCard } from "@/components/ui/custom/material-card"
 import { TimeEstimationPopover } from "./time-estimation-popover"
-import { FocusTimerPopover } from "./focus-timer-popover"
 import { LabelManagementPopover } from "./label-management-popover"
 import { TruncatedMetadataText } from "./truncated-metadata-text"
 import {
@@ -44,11 +43,12 @@ import { deleteTaskAtom, updateTaskAtom, toggleTaskAtom } from "@tasktrove/atoms
 import { tasksAtom, labelsAtom, projectsAtom, settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { DEFAULT_COLOR_PALETTE } from "@tasktrove/constants"
 import {
-  startFocusTimerAtom,
-  pauseFocusTimerAtom,
-  stopFocusTimerAtom,
-  isTaskTimerActiveAtom,
-} from "@tasktrove/atoms/ui/focus-timer"
+  pomodoroTimerAtom,
+  pausePomodoroAtom,
+  resumePomodoroAtom,
+  resetPomodoroAtom,
+  type PomodoroTimerState,
+} from "@tasktrove/atoms/ui/pomodoro"
 import {
   toggleTaskSelectionAtom,
   selectedTasksAtom,
@@ -56,7 +56,15 @@ import {
   hoveredTaskIdAtom,
 } from "@tasktrove/atoms/ui/selection"
 import { addCommentAtom } from "@tasktrove/atoms/core/tasks"
-import { focusTimerStatusAtom, activeFocusTimerAtom } from "@tasktrove/atoms/ui/focus-timer"
+import { toast } from "@/lib/toast"
+import {
+  buildTimerTaskUpdate,
+  clampMinLogMinutes,
+  formatDurationSummary,
+  formatLoggedDuration,
+  getTaskLoggedSeconds,
+  timerMinLogMinutesAtom,
+} from "@/lib/utils/timer-session-logger"
 import { addLabelAndWaitForRealIdAtom, labelsFromIdsAtom } from "@tasktrove/atoms/core/labels"
 import {
   quickAddTaskAtom,
@@ -78,61 +86,135 @@ import { DeleteConfirmDialog } from "@/components/dialogs/delete-confirm-dialog"
 // Responsive width for metadata columns to ensure consistent alignment
 const METADATA_COLUMN_WIDTH = "w-auto sm:w-20 md:w-24"
 
-// Helper component for time estimation trigger button
-function TimeEstimationTrigger({ task, className }: { task: Task; className?: string }) {
+// Helper component for time estimation & logged time indicator button
+function TimeEstimationTrigger({
+  task,
+  compact = false,
+  className,
+}: {
+  task: Task
+  compact?: boolean
+  className?: string
+}) {
+  const pomodoro = useAtomValue(pomodoroTimerAtom)
+  const [liveNow, setLiveNow] = useState(() => Date.now())
+
+  const isLoggableMode = pomodoro.sessionType === "work" || pomodoro.sessionType === "stopwatch"
+  const isActiveTimer =
+    pomodoro.taskId === task.id &&
+    isLoggableMode &&
+    (pomodoro.isRunning || pomodoro.elapsedTime > 0)
+
+  useEffect(() => {
+    if (!isActiveTimer || !pomodoro.isRunning) return
+    setLiveNow(Date.now())
+    const interval = window.setInterval(() => setLiveNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [isActiveTimer, pomodoro.isRunning])
+
+  const liveElapsedSeconds = isActiveTimer
+    ? (pomodoro.isRunning && pomodoro.startTime
+        ? pomodoro.elapsedTime + Math.max(0, liveNow - pomodoro.startTime)
+        : pomodoro.elapsedTime) / 1000
+    : 0
+
   const { estimation, isFromSubtasks } = getEffectiveEstimation(task)
-  const timeText = formatTime(estimation)
-  const hasTime = estimation > 0
+  const totalLoggedSeconds = getTaskLoggedSeconds(task) + liveElapsedSeconds
+  const hasEstimate = estimation > 0
+  const hasLogged = totalLoggedSeconds > 0 || isActiveTimer
+  const hasDisplay = hasEstimate || hasLogged
+
+  const displayLabel =
+    hasLogged && hasEstimate
+      ? `${formatDurationSummary(totalLoggedSeconds)} / ${formatDurationSummary(estimation)}`
+      : hasLogged
+        ? formatDurationSummary(totalLoggedSeconds)
+        : formatTime(estimation)
 
   return (
     <span
       className={cn(
-        "flex items-center gap-1 cursor-pointer hover:bg-accent transition-colors",
-        hasTime
-          ? "hover:opacity-100 text-foreground"
-          : "text-muted-foreground hover:text-foreground opacity-70 hover:opacity-100",
+        "flex items-center gap-1 cursor-pointer hover:bg-accent transition-colors rounded px-0.5",
+        isActiveTimer
+          ? "text-primary"
+          : hasDisplay
+            ? "hover:opacity-100 text-foreground"
+            : "text-muted-foreground hover:text-foreground opacity-70 hover:opacity-100",
         className,
       )}
+      title={
+        hasLogged && hasEstimate
+          ? `Logged ${formatDurationSummary(totalLoggedSeconds)} of ${formatDurationSummary(estimation)} estimated`
+          : hasLogged
+            ? `Logged ${formatDurationSummary(totalLoggedSeconds)}`
+            : hasEstimate
+              ? `Estimated ${formatTime(estimation)}`
+              : "Set time estimate"
+      }
     >
-      <ClockFading className="h-3 w-3" />
-      {hasTime && (
+      <ClockFading className={cn(compact ? "h-2.5 w-2.5" : "h-3 w-3")} />
+      {hasDisplay && (
         <span
           className={cn(
-            "text-xs font-medium leading-none",
-            isFromSubtasks && "border-b border-dotted border-current",
+            compact ? "text-[11px]" : "text-xs",
+            "font-medium leading-none whitespace-nowrap",
+            !hasLogged && isFromSubtasks && "border-b border-dotted border-current",
           )}
         >
-          {timeText}
+          {displayLabel}
         </span>
       )}
     </span>
   )
 }
 
-// Helper function to check if focus timer should be shown for a task
-function shouldShowFocusTimer(taskId: TaskId, activeTimer: { taskId: TaskId } | null) {
-  return !activeTimer || activeTimer.taskId === taskId
+// Helper function to check if unified Pomodoro/Focus timer trigger should be shown for a task
+function shouldShowFocusTimer(taskId: TaskId, pomodoro: PomodoroTimerState) {
+  const isLoggableMode = pomodoro.sessionType === "work" || pomodoro.sessionType === "stopwatch"
+  const hasActiveSession = isLoggableMode && (pomodoro.isRunning || pomodoro.elapsedTime > 0)
+  return !hasActiveSession || !pomodoro.taskId || pomodoro.taskId === taskId
 }
 
-// Helper component for focus timer trigger button
-function FocusTimerTrigger({ taskId, className }: { taskId: TaskId; className?: string }) {
-  // Translation setup
+// Unified focus timer trigger button connected to pomodoroTimerAtom & task.timeLogs
+function FocusTimerTrigger({ task, className }: { task: Task; className?: string }) {
   const { t } = useTranslation("task")
 
-  const isTaskTimerActive = useAtomValue(isTaskTimerActiveAtom)
-  const timerStatus = useAtomValue(focusTimerStatusAtom)
-  const startTimer = useSetAtom(startFocusTimerAtom)
-  const pauseTimer = useSetAtom(pauseFocusTimerAtom)
-  const stopTimer = useSetAtom(stopFocusTimerAtom)
+  const pomodoro = useAtomValue(pomodoroTimerAtom)
+  const setPomodoro = useSetAtom(pomodoroTimerAtom)
+  const pausePomodoro = useSetAtom(pausePomodoroAtom)
+  const resumePomodoro = useSetAtom(resumePomodoroAtom)
+  const resetPomodoro = useSetAtom(resetPomodoroAtom)
+  const updateTask = useSetAtom(updateTaskAtom)
+  const settings = useAtomValue(settingsAtom)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const storedMinMinutes = useAtomValue(timerMinLogMinutesAtom)
+  const minMinutes = clampMinLogMinutes(storedMinMinutes)
 
-  const isThisTaskActive = isTaskTimerActive(taskId)
-  const isThisTaskRunning = isThisTaskActive && timerStatus === "running"
-  const isThisTaskPaused = isThisTaskActive && timerStatus === "paused"
+  const isLoggableMode = pomodoro.sessionType === "work" || pomodoro.sessionType === "stopwatch"
+  const isThisTaskActive =
+    pomodoro.taskId === task.id &&
+    isLoggableMode &&
+    (pomodoro.isRunning || pomodoro.elapsedTime > 0)
+  const isThisTaskRunning = isThisTaskActive && pomodoro.isRunning
+  const isThisTaskPaused = isThisTaskActive && !pomodoro.isRunning && pomodoro.elapsedTime > 0
 
   const handleStartClick = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    startTimer(taskId)
+    const targetMode = pomodoro.sessionType === "stopwatch" ? "stopwatch" : "work"
+    setPomodoro({
+      ...pomodoro,
+      sessionType: targetMode,
+      isRunning: true,
+      startTime: Date.now(),
+      elapsedTime: 0,
+      elapsedByMode: {
+        ...pomodoro.elapsedByMode,
+        [targetMode]: 0,
+      },
+      taskId: task.id,
+      taskTitle: task.title,
+    })
   }
 
   const handlePauseResumeClick = (e: React.MouseEvent) => {
@@ -140,20 +222,48 @@ function FocusTimerTrigger({ taskId, className }: { taskId: TaskId; className?: 
     e.stopPropagation()
 
     if (isThisTaskRunning) {
-      pauseTimer(taskId)
+      pausePomodoro()
     } else if (isThisTaskPaused) {
-      startTimer(taskId)
+      resumePomodoro()
     }
   }
 
   const handleStopClick = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    stopTimer(taskId)
+
+    const elapsedMs =
+      pomodoro.isRunning && pomodoro.startTime
+        ? pomodoro.elapsedTime + Math.max(0, Date.now() - pomodoro.startTime)
+        : pomodoro.elapsedTime
+    const endedAt = new Date()
+    const startedAt = new Date(endedAt.getTime() - Math.max(0, elapsedMs))
+    const isStopwatch = pomodoro.sessionType === "stopwatch"
+
+    const result = buildTimerTaskUpdate({
+      task,
+      startedAt,
+      endedAt,
+      durationSeconds: elapsedMs / 1000,
+      minMinutes,
+      source: isStopwatch ? "stopwatch" : "pomodoro",
+      use24HourTime,
+    })
+
+    if (result.skipped) {
+      toast.info(`Session under ${result.minMinutes} min minimum — not logged to Calendar`)
+    } else {
+      void updateTask({ updateRequest: result.updateRequest })
+      const modeLabel = isStopwatch ? "Timer" : "Pomodoro"
+      toast.success(
+        `Logged ${formatLoggedDuration(result.loggedSeconds)} ${modeLabel} (${result.timeSpanLabel})`,
+      )
+    }
+
+    resetPomodoro()
   }
 
   if (!isThisTaskActive) {
-    // Show single start button when not active
     return (
       <span
         onClick={handleStartClick}
@@ -168,14 +278,11 @@ function FocusTimerTrigger({ taskId, className }: { taskId: TaskId; className?: 
     )
   }
 
-  // Show both stop and play/pause buttons when active
   return (
     <div className={cn("flex items-center gap-1", className)}>
       <span
         onClick={handlePauseResumeClick}
-        className={cn(
-          "cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent transition-colors",
-        )}
+        className="cursor-pointer text-primary hover:bg-accent transition-colors"
         title={
           isThisTaskRunning
             ? t("focusTimer.pause", "Pause timer")
@@ -186,8 +293,8 @@ function FocusTimerTrigger({ taskId, className }: { taskId: TaskId; className?: 
       </span>
       <span
         onClick={handleStopClick}
-        className="cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent transition-colors text-red-500"
-        title={t("focusTimer.stop", "Stop timer")}
+        className="cursor-pointer hover:bg-accent transition-colors text-red-500"
+        title={t("focusTimer.stopAndLog", "Stop & Log to Calendar")}
       >
         <Square className="h-3 w-3" />
       </span>
@@ -246,7 +353,7 @@ export function TaskItem({
   const allProjects = useAtomValue(projectsAtom)
   const selectedTaskId = useAtomValue(selectedTaskIdAtom)
   const hoveredTaskId = useAtomValue(hoveredTaskIdAtom)
-  const activeFocusTimer = useAtomValue(activeFocusTimerAtom)
+  const pomodoroTimer = useAtomValue(pomodoroTimerAtom)
   const settings = useAtomValue(settingsAtom)
 
   // Atom actions
@@ -839,14 +946,10 @@ export function TaskItem({
               <div className="flex items-center gap-1">
                 {/* Timer */}
                 <TimeEstimationPopover taskId={task.id}>
-                  <TimeEstimationTrigger task={task} />
+                  <TimeEstimationTrigger task={task} compact={true} />
                 </TimeEstimationPopover>
 
-                {shouldShowFocusTimer(task.id, activeFocusTimer) && (
-                  <FocusTimerPopover taskId={task.id}>
-                    <FocusTimerTrigger taskId={task.id} />
-                  </FocusTimerPopover>
-                )}
+                {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
 
                 {/* Actions Menu */}
                 {shouldShowActionsMenu && (
@@ -914,11 +1017,7 @@ export function TaskItem({
             <TimeEstimationPopover taskId={task.id}>
               <TimeEstimationTrigger task={task} />
             </TimeEstimationPopover>
-            {shouldShowFocusTimer(task.id, activeFocusTimer) && (
-              <FocusTimerPopover taskId={task.id}>
-                <FocusTimerTrigger taskId={task.id} />
-              </FocusTimerPopover>
-            )}
+            {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
             {shouldShowActionsMenu && (
               <TaskActionsMenu
                 task={task}
@@ -1099,11 +1198,7 @@ export function TaskItem({
             <TimeEstimationPopover taskId={task.id}>
               <TimeEstimationTrigger task={task} />
             </TimeEstimationPopover>
-            {shouldShowFocusTimer(task.id, activeFocusTimer) && (
-              <FocusTimerPopover taskId={task.id}>
-                <FocusTimerTrigger taskId={task.id} />
-              </FocusTimerPopover>
-            )}
+            {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
             {shouldShowActionsMenu && (
               <TaskActionsMenu
                 task={task}
@@ -1518,11 +1613,7 @@ export function TaskItem({
               <TimeEstimationPopover taskId={task.id}>
                 <TimeEstimationTrigger task={task} />
               </TimeEstimationPopover>
-              {shouldShowFocusTimer(task.id, activeFocusTimer) && (
-                <FocusTimerPopover taskId={task.id}>
-                  <FocusTimerTrigger taskId={task.id} />
-                </FocusTimerPopover>
-              )}
+              {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
               {shouldShowActionsMenu && (
                 <TaskActionsMenu
                   task={task}

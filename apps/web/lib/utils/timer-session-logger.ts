@@ -215,3 +215,77 @@ export function formatLoggedDuration(seconds: number): string {
   }
   return `${minutes}m`
 }
+
+/**
+ * Formats a duration in seconds including "0m" for zero elapsed time (e.g. "0m", "45m", "1h 30m").
+ */
+export function formatDurationSummary(seconds: number): string {
+  const totalMinutes = Math.max(0, Math.round(seconds / 60))
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+
+  if (hours > 0 && minutes > 0) {
+    return `${hours}h ${minutes}m`
+  }
+  if (hours > 0) {
+    return `${hours}h`
+  }
+  return `${minutes}m`
+}
+
+/**
+ * Returns the sum of all logged time durations (in seconds) recorded in task.timeLogs.
+ */
+export function getTaskLoggedSeconds(task: Task): number {
+  const logs = task.timeLogs ?? []
+  return logs.reduce((total, entry) => total + Math.max(0, entry.durationSeconds), 0)
+}
+
+export interface TaskEstimationProgress {
+  estimatedSeconds: number
+  estimatedMinutes: number
+  loggedSeconds: number
+  totalSeconds: number
+  remainingSeconds: number
+  remainingMinutes: number
+  overSeconds: number
+  percent: number
+  hasEstimate: boolean
+  isOverEstimate: boolean
+}
+
+/**
+ * Computes logged vs. estimated time progress for a task, optionally including
+ * live elapsed seconds from an active Pomodoro/Stopwatch session.
+ */
+export function getTaskEstimationProgress(
+  task: Task,
+  activeElapsedSeconds: number = 0,
+): TaskEstimationProgress {
+  const estimatedSeconds = Math.max(0, Math.round(task.estimation ?? 0))
+  const loggedSeconds = getTaskLoggedSeconds(task)
+  const liveSeconds = Math.max(0, Math.round(activeElapsedSeconds))
+  const totalSeconds = loggedSeconds + liveSeconds
+  const remainingSeconds = Math.max(0, estimatedSeconds - totalSeconds)
+  const overSeconds = Math.max(0, totalSeconds - estimatedSeconds)
+  const remainingMinutes =
+    remainingSeconds === 0 ? 0 : Math.max(1, Math.round(remainingSeconds / 60))
+  const estimatedMinutes = Math.round(estimatedSeconds / 60)
+  const hasEstimate = estimatedSeconds > 0
+  const percent = hasEstimate
+    ? Math.min(100, Math.round((totalSeconds / estimatedSeconds) * 100))
+    : 0
+
+  return {
+    estimatedSeconds,
+    estimatedMinutes,
+    loggedSeconds,
+    totalSeconds,
+    remainingSeconds,
+    remainingMinutes,
+    overSeconds,
+    percent,
+    hasEstimate,
+    isOverEstimate: hasEstimate && overSeconds > 0,
+  }
+}

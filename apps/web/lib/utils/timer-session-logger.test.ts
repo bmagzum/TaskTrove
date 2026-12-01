@@ -6,8 +6,11 @@ import {
   buildTimerTaskUpdate,
   buildUpdateTimeLogRequest,
   clampMinLogMinutes,
+  formatDurationSummary,
   formatLoggedDuration,
   formatTimeSpan,
+  getTaskEstimationProgress,
+  getTaskLoggedSeconds,
 } from "./timer-session-logger"
 
 const TASK_ID = createTaskId("11111111-1111-4111-8111-111111111111")
@@ -188,5 +191,41 @@ describe("timer-session-logger", () => {
       expect(twelveHour.timeLabel).toBe("5:00 PM")
       expect(twelveHour.timeSpanLabel).toBe("5:00 PM – 5:30 PM")
     }
+  })
+
+  it("calculates logged vs estimated progress including live active session seconds", () => {
+    const task = makeTask({
+      estimation: 5400, // 1h 30m
+      timeLogs: [
+        {
+          id: "l1",
+          date: "2026-05-10",
+          startTime: "09:00",
+          endTime: "09:30",
+          durationSeconds: 1800, // 30m
+          source: "pomodoro",
+        },
+      ],
+    })
+
+    expect(getTaskLoggedSeconds(task)).toBe(1800)
+    expect(formatDurationSummary(0)).toBe("0m")
+    expect(formatDurationSummary(5400)).toBe("1h 30m")
+
+    // With 15m live elapsed -> 45m / 1h 30m (50%), 45m left
+    const progress = getTaskEstimationProgress(task, 900)
+    expect(progress.hasEstimate).toBe(true)
+    expect(progress.totalSeconds).toBe(2700)
+    expect(progress.remainingSeconds).toBe(2700)
+    expect(progress.remainingMinutes).toBe(45)
+    expect(progress.percent).toBe(50)
+    expect(progress.isOverEstimate).toBe(false)
+
+    // Exceeding estimate -> capped at 100%, isOverEstimate = true
+    const over = getTaskEstimationProgress(task, 4200)
+    expect(over.percent).toBe(100)
+    expect(over.remainingMinutes).toBe(0)
+    expect(over.overSeconds).toBe(600)
+    expect(over.isOverEstimate).toBe(true)
   })
 })

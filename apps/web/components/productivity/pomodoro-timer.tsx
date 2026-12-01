@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Play, Pause, RotateCcw, CircleStop, Timer, Clock, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,9 @@ import { toast } from "@/lib/toast"
 import {
   buildTimerTaskUpdate,
   clampMinLogMinutes,
+  formatDurationSummary,
   formatLoggedDuration,
+  getTaskEstimationProgress,
   timerMinLogMinutesAtom,
 } from "@/lib/utils/timer-session-logger"
 import { ManualTimeLogDialog } from "@/components/dialogs/manual-time-log-dialog"
@@ -93,9 +95,9 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
   const [showDurations, setShowDurations] = useState(false)
   const [manualLogOpen, setManualLogOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const lastSyncedPropTaskIdRef = useRef<string | undefined>(undefined)
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- taskId prop comes from Task["id"]
-  const activeTaskId = state.taskId ?? (taskId as TaskId | undefined) ?? null
+  const activeTaskId = state.taskId ?? null
   const linkedTask = activeTaskId ? taskById.get(activeTaskId) : undefined
   const isStopwatch = state.sessionType === "stopwatch"
   const isLoggableMode = state.sessionType === "work" || isStopwatch
@@ -105,17 +107,21 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
     [allTasks, activeTaskId],
   )
 
-  // Sync incoming taskId prop (e.g. launched from task "..." menu) into shared state
+  // Sync incoming taskId prop ONLY when the prop itself changes (e.g. launched from task menu/panel)
+  // so selecting a different task (or "No task") in the dropdown is never overwritten back.
   useEffect(() => {
-    if (taskId && taskId !== state.taskId) {
+    if (taskId && taskId !== lastSyncedPropTaskIdRef.current) {
+      lastSyncedPropTaskIdRef.current = taskId
       setState((prev) => ({
         ...prev,
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- taskId prop comes from Task["id"]
         taskId: taskId as TaskId,
         taskTitle: taskTitle ?? prev.taskTitle,
       }))
+    } else if (!taskId) {
+      lastSyncedPropTaskIdRef.current = undefined
     }
-  }, [taskId, taskTitle, state.taskId, setState])
+  }, [taskId, taskTitle, setState])
 
   const handleSelectTask = (value: string) => {
     if (value === "__none__") {
@@ -241,6 +247,28 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
 
   const canStopAndLog = isLoggableMode && (state.isRunning || state.elapsedTime > 0)
 
+  const liveElapsedSeconds = isLoggableMode ? elapsedMs / 1000 : 0
+  const estimateProgress = linkedTask
+    ? getTaskEstimationProgress(linkedTask, liveElapsedSeconds)
+    : null
+  const savedEstimateProgress = linkedTask ? getTaskEstimationProgress(linkedTask, 0) : null
+  const quickSelectMinutes =
+    savedEstimateProgress?.hasEstimate &&
+    savedEstimateProgress.remainingMinutes > 0 &&
+    savedEstimateProgress.remainingMinutes <= 180
+      ? savedEstimateProgress.remainingMinutes
+      : null
+
+  const handleUseEstimateDuration = () => {
+    if (!quickSelectMinutes) return
+    const nextDuration = clampDurationMinutes(quickSelectMinutes, 25)
+    updatePomodoroSettings({ workDuration: nextDuration })
+    if (state.sessionType === "work" && state.elapsedTime > 0) {
+      resetPomodoro()
+    }
+    toast.success(`Focus timer set to ${formatDurationSummary(nextDuration * 60)}`)
+  }
+
   return (
     <div className="w-[340px] sm:w-[390px] p-6 space-y-5 bg-card rounded-lg">
       {/* Header */}
@@ -340,7 +368,7 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
       )}
 
       {/* Task Selector */}
-      <div>
+      <div className="space-y-2">
         <Select value={activeTaskId ?? "__none__"} onValueChange={handleSelectTask}>
           <SelectTrigger className="h-8 text-xs bg-muted/40" aria-label="Select task for timer">
             <SelectValue placeholder="Select a task..." />
@@ -354,6 +382,73 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
             ))}
           </SelectContent>
         </Select>
+
+        {/* Live Progress Against Task Estimate */}
+        {estimateProgress &&
+          (estimateProgress.hasEstimate || estimateProgress.totalSeconds > 0) && (
+            <div className="rounded-md bg-muted/40 border border-border/60 px-3 py-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-medium text-foreground">
+                  {estimateProgress.hasEstimate
+                    ? `${formatDurationSummary(estimateProgress.totalSeconds)} / ${formatDurationSummary(estimateProgress.estimatedSeconds)}`
+                    : `Logged: ${formatDurationSummary(estimateProgress.totalSeconds)}`}
+                </span>
+                {estimateProgress.hasEstimate && (
+                  <span
+                    className={cn(
+                      "font-medium",
+                      estimateProgress.isOverEstimate
+                        ? "text-amber-600 dark:text-amber-400"
+                        : estimateProgress.remainingSeconds === 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {estimateProgress.isOverEstimate
+                      ? `+${formatDurationSummary(estimateProgress.overSeconds)} over`
+                      : estimateProgress.remainingSeconds === 0
+                        ? "Estimate met"
+                        : `${formatDurationSummary(estimateProgress.remainingSeconds)} left`}
+                  </span>
+                )}
+              </div>
+
+              {estimateProgress.hasEstimate && (
+                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className={cn(
+                      "h-full transition-all duration-300",
+                      estimateProgress.isOverEstimate
+                        ? "bg-amber-500"
+                        : estimateProgress.remainingSeconds === 0
+                          ? "bg-emerald-500"
+                          : "bg-primary",
+                    )}
+                    style={{ width: `${estimateProgress.percent}%` }}
+                  />
+                </div>
+              )}
+
+              {state.sessionType === "work" &&
+                !state.isRunning &&
+                quickSelectMinutes !== null &&
+                quickSelectMinutes !== state.workDuration && (
+                  <div className="pt-0.5 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleUseEstimateDuration}
+                      className="h-6 px-2 text-[11px] cursor-pointer"
+                    >
+                      {savedEstimateProgress && savedEstimateProgress.loggedSeconds > 0
+                        ? `Use remaining (${formatDurationSummary(quickSelectMinutes * 60)})`
+                        : `Use estimate (${formatDurationSummary(quickSelectMinutes * 60)})`}
+                    </Button>
+                  </div>
+                )}
+            </div>
+          )}
       </div>
 
       {/* Clock Display */}

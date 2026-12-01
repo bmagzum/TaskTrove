@@ -51,10 +51,13 @@ import type { LabelId } from "@tasktrove/types/id"
 import { toast } from "@/lib/toast"
 import {
   buildDeleteTimeLogRequest,
+  formatDurationSummary,
   formatLocalDateString,
   formatLoggedDuration,
   formatTimeSpan,
+  getTaskEstimationProgress,
 } from "@/lib/utils/timer-session-logger"
+import { pomodoroTimerAtom } from "@tasktrove/atoms/ui/pomodoro"
 import { getPriorityTextColor } from "@/lib/color-utils"
 import { DEFAULT_COLOR_PALETTE } from "@tasktrove/constants"
 import { CurrencyRewardPopover } from "@/components/task/currency-reward-popover"
@@ -178,9 +181,30 @@ function TaskPanelContent({
   const { t } = useTranslation("task")
   const updateTask = useSetAtom(updateTaskAtom)
   const settings = useAtomValue(settingsAtom)
+  const pomodoro = useAtomValue(pomodoroTimerAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
   const [editingTimeLog, setEditingTimeLog] = useState<TaskTimeLog | null>(null)
+  const [liveNow, setLiveNow] = useState(() => Date.now())
+
+  const isActiveTimerForTask =
+    pomodoro.taskId === task.id &&
+    (pomodoro.sessionType === "work" || pomodoro.sessionType === "stopwatch")
+
+  useEffect(() => {
+    if (!isActiveTimerForTask || !pomodoro.isRunning) return
+    setLiveNow(Date.now())
+    const interval = window.setInterval(() => setLiveNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [isActiveTimerForTask, pomodoro.isRunning])
+
+  const activeTimerElapsedSeconds = isActiveTimerForTask
+    ? (pomodoro.isRunning && pomodoro.startTime
+        ? pomodoro.elapsedTime + Math.max(0, liveNow - pomodoro.startTime)
+        : pomodoro.elapsedTime) / 1000
+    : 0
+
+  const estimationProgress = getTaskEstimationProgress(task, activeTimerElapsedSeconds)
 
   const sortedTimeLogs = [...(task.timeLogs ?? [])].sort((a, b) => {
     if (a.date !== b.date) return b.date.localeCompare(a.date)
@@ -318,51 +342,103 @@ function TaskPanelContent({
         </div>
       </div>
 
-      {/* Logged Time Entries */}
-      {sortedTimeLogs.length > 0 && (
+      {/* Logged Time & Estimation Progress */}
+      {(sortedTimeLogs.length > 0 || estimationProgress.hasEstimate) && (
         <div className="space-y-2 pt-1">
-          <h3 className="text-sm text-foreground font-bold">Logged Time</h3>
-          <div className="space-y-1.5">
-            {sortedTimeLogs.map((entry) => (
-              <div
-                key={entry.id}
-                className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs"
-              >
-                <div className="min-w-0 truncate text-foreground">
-                  <span className="font-medium">{formatTimeLogDateLabel(entry.date)}, </span>
-                  <span>{formatTimeSpan(entry.startTime, entry.endTime, use24HourTime)}</span>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    ({formatLoggedDuration(entry.durationSeconds)})
-                  </span>
-                </div>
-                <div className="flex items-center gap-0.5 flex-shrink-0">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={() => handleEditTimeLog(entry)}
-                    aria-label="Edit logged time"
-                    title="Edit logged time"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
-                    onClick={() => handleDeleteTimeLog(entry)}
-                    aria-label="Delete logged time"
-                    title="Delete logged time"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm text-foreground font-bold">Logged Time</h3>
+            {estimationProgress.hasEstimate ? (
+              <span className="text-xs font-medium text-foreground">
+                {formatDurationSummary(estimationProgress.totalSeconds)} /{" "}
+                {formatDurationSummary(estimationProgress.estimatedSeconds)}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {formatDurationSummary(estimationProgress.totalSeconds)} total
+              </span>
+            )}
           </div>
+
+          {estimationProgress.hasEstimate && (
+            <div className="space-y-1">
+              <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    "h-full transition-all duration-300",
+                    estimationProgress.isOverEstimate
+                      ? "bg-amber-500"
+                      : estimationProgress.remainingSeconds === 0
+                        ? "bg-emerald-500"
+                        : "bg-primary",
+                  )}
+                  style={{ width: `${estimationProgress.percent}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{estimationProgress.percent}% of estimate</span>
+                <span
+                  className={cn(
+                    "font-medium",
+                    estimationProgress.isOverEstimate
+                      ? "text-amber-600 dark:text-amber-400"
+                      : estimationProgress.remainingSeconds === 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {estimationProgress.isOverEstimate
+                    ? `+${formatDurationSummary(estimationProgress.overSeconds)} over`
+                    : estimationProgress.remainingSeconds === 0
+                      ? "Estimate met"
+                      : `${formatDurationSummary(estimationProgress.remainingSeconds)} remaining`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {sortedTimeLogs.length > 0 && (
+            <div className="space-y-1.5">
+              {sortedTimeLogs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs"
+                >
+                  <div className="min-w-0 truncate text-foreground">
+                    <span className="font-medium">{formatTimeLogDateLabel(entry.date)}, </span>
+                    <span>{formatTimeSpan(entry.startTime, entry.endTime, use24HourTime)}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({formatLoggedDuration(entry.durationSeconds)})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                      onClick={() => handleEditTimeLog(entry)}
+                      aria-label="Edit logged time"
+                      title="Edit logged time"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
+                      onClick={() => handleDeleteTimeLog(entry)}
+                      aria-label="Delete logged time"
+                      title="Delete logged time"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
