@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useCallback, useRef } from "react"
+import { useEffect, useLayoutEffect, useCallback, useRef } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useAtom, useSetAtom } from "jotai"
 // Most icons are no longer needed thanks to our atoms!
@@ -178,7 +178,7 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   const setPomodoroOpen = useSetAtom(showPomodoroAtom)
 
   // View state atoms
-  const setCurrentView = useSetAtom(currentViewAtom)
+  const [currentView, setCurrentView] = useAtom(currentViewAtom)
 
   // Redirect disabled routes cleanly back to Inbox
   useEffect(() => {
@@ -187,8 +187,8 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
     }
   }, [pathname, router])
 
-  // Sync pathname with our route context atom
-  useEffect(() => {
+  // Sync pathname with our route context atom before first paint
+  useLayoutEffect(() => {
     setPathname(pathname)
   }, [pathname, setPathname])
 
@@ -206,10 +206,14 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
     setLastViewedPath(pathname)
   }, [pathname, routeContext.viewId, setLastViewedPath])
 
-  // Update currentViewAtom when route context changes (for compatibility)
-  useEffect(() => {
+  // Update currentViewAtom when route context changes before first paint
+  useLayoutEffect(() => {
     setCurrentView(routeContext.viewId)
   }, [routeContext.viewId, setCurrentView])
+
+  // Prevent painting mismatched tasks while route/view atoms catch up to the URL
+  const isRouteSynced =
+    !pathname || (routeContext.pathname === pathname && currentView === routeContext.viewId)
 
   // App refresh trigger - triggers re-render when conditions are met (DO WE NEED THIS? DOES MIDNIGHT CHECK WORK RELIABLY?)
   const setRefreshTrigger = useSetAtom(appRefreshTriggerAtom)
@@ -688,7 +692,9 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
             <PageHeader onAdvancedSearch={openSearch} />
 
             <div className="flex-1 overflow-y-auto">
-              <RouteContent onTaskClick={toggleTaskPanel} onVoiceCommand={handleVoiceCommand} />
+              {isRouteSynced ? (
+                <RouteContent onTaskClick={toggleTaskPanel} onVoiceCommand={handleVoiceCommand} />
+              ) : null}
             </div>
 
             <PageFooter />

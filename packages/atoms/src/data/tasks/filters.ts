@@ -17,6 +17,8 @@ import {
   withErrorHandling,
 } from "@tasktrove/atoms/utils/atom-helpers";
 import { tasksAtom } from "@tasktrove/atoms/data/base/atoms";
+import { projectsQueryAtom } from "@tasktrove/atoms/data/base/query";
+import { INBOX_PROJECT_ID } from "@tasktrove/types/constants";
 import { currentRouteContextAtom } from "@tasktrove/atoms/ui/navigation";
 import { globalViewOptionsAtom } from "@tasktrove/atoms/ui/views";
 import { allGroupsAtom } from "@tasktrove/atoms/core/groups";
@@ -62,6 +64,17 @@ export const inboxTasksAtom = namedAtom(
     withErrorHandling(
       () => {
         const activeTasks = get(activeTasksAtom);
+        const projectsQuery = get(projectsQueryAtom);
+
+        // Before projects have finished loading, only include tasks explicitly
+        // assigned to Inbox so project tasks are never falsely treated as orphaned.
+        if (projectsQuery.data === undefined) {
+          return activeTasks.filter(
+            (task: Task) =>
+              !task.projectId || task.projectId === INBOX_PROJECT_ID,
+          );
+        }
+
         const projectIds = get(projectIdsAtom);
 
         return activeTasks.filter((task: Task) =>

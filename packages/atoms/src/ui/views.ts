@@ -281,13 +281,29 @@ export const globalViewOptionsAtom = createAtomWithStorage<GlobalViewOptions>(
 );
 globalViewOptionsAtom.debugLabel = "globalViewOptionsAtom";
 
+const STANDARD_VIEW_ID_SET = new Set<string>(STANDARD_VIEW_IDS);
+
+/**
+ * Resolve initial view synchronously from browser location when available
+ * so the first render on reload doesn't briefly mount the wrong view.
+ */
+function getInitialViewId(): ViewId {
+  if (typeof window !== "undefined" && window.location.pathname) {
+    const firstSegment = window.location.pathname.split("/").filter(Boolean)[0];
+    if (firstSegment && STANDARD_VIEW_ID_SET.has(firstSegment)) {
+      return firstSegment;
+    }
+  }
+  return "today";
+}
+
 /**
  * Currently active view/route (today, inbox, ProjectId, etc.)
  * Tracks which view the user is currently viewing
  */
 export const currentViewAtom = namedAtom(
   "currentViewAtom",
-  atom<ViewId>("today"),
+  atom<ViewId>(getInitialViewId()),
 );
 
 // =============================================================================

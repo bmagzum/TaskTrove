@@ -426,9 +426,24 @@ export type RouteContext =
   | FilterRouteContext;
 
 /**
- * Internal pathname atom - will be set by components using usePathname
+ * Resolve initial pathname synchronously from browser location when available
+ * so the first render on reload already matches the active route.
  */
-export const pathnameAtom = atom<string>(DEFAULT_ROUTE);
+function getInitialPathname(): string {
+  if (
+    typeof window !== "undefined" &&
+    window.location.pathname &&
+    window.location.pathname !== "/"
+  ) {
+    return window.location.pathname;
+  }
+  return DEFAULT_ROUTE;
+}
+
+/**
+ * Internal pathname atom - initialized from current browser location and synced via usePathname
+ */
+export const pathnameAtom = atom<string>(getInitialPathname());
 pathnameAtom.debugLabel = "pathnameAtom";
 
 /**
