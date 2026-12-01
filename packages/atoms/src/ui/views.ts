@@ -272,6 +272,7 @@ export const globalViewOptionsAtom = createAtomWithStorage<GlobalViewOptions>(
   "global-view-options",
   DEFAULT_GLOBAL_VIEW_OPTIONS,
   {
+    getOnInit: true,
     deserialize: (str) =>
       deserializeWithDefaults(str, DEFAULT_GLOBAL_VIEW_OPTIONS, {
         label: "global view options",

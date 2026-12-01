@@ -24,13 +24,44 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+const SIDEBAR_STORAGE_KEY = "tasktrove-sidebar-open"
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 const SIDEBAR_RESIZE_THRESHOLD = 4
 const SIDEBAR_KEYBOARD_STEP = 16
 const SIDEBAR_KEYBOARD_STEP_LARGE = 32
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
+
+function readStoredSidebarOpen(fallback: boolean): boolean {
+  if (typeof window === "undefined") return fallback
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
+    if (stored === "true") return true
+    if (stored === "false") return false
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+
+  try {
+    const match = document.cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+    if (match) {
+      const value = match.slice(SIDEBAR_COOKIE_NAME.length + 1)
+      if (value === "true") return true
+      if (value === "false") return false
+    }
+  } catch {
+    // Ignore cookie access errors
+  }
+
+  return fallback
+}
 
 const clampSidebarWidth = (value: number) =>
   Math.min(SIDEBAR_WIDTH_PX_MAX, Math.max(SIDEBAR_WIDTH_PX_MIN, value))
@@ -97,16 +128,18 @@ function SidebarProvider({
     [applyCssSidebarWidth],
   )
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     applyCssSidebarWidth(persistedSidebarWidth)
   }, [persistedSidebarWidth, applyCssSidebarWidth])
 
   const sidebarWidth = persistedSidebarWidth
 
   // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  // Initialize synchronously from localStorage/cookie so collapsed state renders
+  // immediately on the very first pass without an open-then-close transition flash.
+  const [_open, _setOpen] = React.useState(() => readStoredSidebarOpen(defaultOpen))
   const open = openProp ?? _open
+
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value
@@ -116,7 +149,13 @@ function SidebarProvider({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(openState))
+      } catch {
+        // Ignore storage write errors
+      }
+
+      // Also persist to cookie for backward compatibility
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
     [setOpenProp, open],

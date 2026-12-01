@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { selectedTaskAtom } from "@tasktrove/atoms/ui/selection"
 import {
   currentViewStateAtom,
-  setViewOptionsAtom,
+  resetSidePanelStateAtom,
   sidePanelWidthAtom,
   updateGlobalViewOptionsAtom,
 } from "@tasktrove/atoms/ui/views"
@@ -48,17 +48,18 @@ export function TaskViewSidePanelLayout({
     Math.max(SIDE_PANEL_WIDTH_MIN, sidePanelWidth),
   )
   const updateGlobalViewOptions = useSetAtom(updateGlobalViewOptionsAtom)
-  const setViewOptions = useSetAtom(setViewOptionsAtom)
+  const resetSidePanelState = useSetAtom(resetSidePanelStateAtom)
   const isMobile = useIsMobile()
   const panelGroupRef = useRef<ResizablePanelGroupHandle | null>(null)
-  const isSyncingLayoutRef = useRef(false)
+  const isUserDraggingRef = useRef(false)
+  const latestDraggedWidthRef = useRef<number | null>(null)
 
   // Panel is open only when the user wants it visible AND there is a selected task
   const isPanelOpen = showSidePanel && Boolean(selectedTask)
 
   // Update panel layout when panel state or width changes (desktop only)
   useEffect(() => {
-    if (isMobile) return undefined
+    if (isMobile || isUserDraggingRef.current) return undefined
 
     let frame: number | null = null
     const group = panelGroupRef.current
@@ -74,8 +75,8 @@ export function TaskViewSidePanelLayout({
       return undefined
     }
 
-    isSyncingLayoutRef.current = true
     frame = window.requestAnimationFrame(() => {
+      if (isUserDraggingRef.current) return
       const mainSize = isPanelOpen ? 100 - effectiveSidePanelWidth : 100
       const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
       try {
@@ -84,13 +85,10 @@ export function TaskViewSidePanelLayout({
         if (process.env.NODE_ENV !== "production") {
           console.warn("Failed to update side panel layout", error)
         }
-      } finally {
-        isSyncingLayoutRef.current = false
       }
     })
 
     return () => {
-      isSyncingLayoutRef.current = false
       if (frame) {
         window.cancelAnimationFrame(frame)
       }
@@ -98,23 +96,37 @@ export function TaskViewSidePanelLayout({
   }, [isPanelOpen, effectiveSidePanelWidth, isMobile])
 
   const handleClosePanel = useCallback(() => {
-    setViewOptions({ showSidePanel: false })
-  }, [setViewOptions])
+    resetSidePanelState()
+  }, [resetSidePanelState])
 
+  // Only persist width changes initiated by actual user dragging so mount/hydration
+  // or programmatic panel open/close never overwrites the user's saved custom width.
   const handlePanelResize = useCallback(
     (sizes: number[]) => {
-      if (!isPanelOpen || isSyncingLayoutRef.current) return
+      if (!isPanelOpen || !isUserDraggingRef.current) return
       if (sizes.length >= 2 && sizes[1] !== undefined) {
         const clampedWidth = Math.min(
           SIDE_PANEL_WIDTH_MAX,
           Math.max(SIDE_PANEL_WIDTH_MIN, Math.round(sizes[1])),
         )
-        if (clampedWidth !== effectiveSidePanelWidth) {
-          updateGlobalViewOptions({ sidePanelWidth: clampedWidth })
+        latestDraggedWidthRef.current = clampedWidth
+      }
+    },
+    [isPanelOpen],
+  )
+
+  const handleDraggingChange = useCallback(
+    (dragging: boolean) => {
+      isUserDraggingRef.current = dragging
+      if (!dragging && latestDraggedWidthRef.current !== null) {
+        const nextWidth = latestDraggedWidthRef.current
+        latestDraggedWidthRef.current = null
+        if (nextWidth !== effectiveSidePanelWidth) {
+          updateGlobalViewOptions({ sidePanelWidth: nextWidth })
         }
       }
     },
-    [effectiveSidePanelWidth, isPanelOpen, updateGlobalViewOptions],
+    [effectiveSidePanelWidth, updateGlobalViewOptions],
   )
 
   const renderSidePanel = (variant?: "resizable") => (
@@ -131,7 +143,17 @@ export function TaskViewSidePanelLayout({
     return (
       <div className={cn("flex flex-1 relative h-full", rootClassName)}>
         <div className={contentClasses}>{children}</div>
-        {renderSidePanel()}
+        {isPanelOpen ? renderSidePanel() : null}
+      </div>
+    )
+  }
+
+  // When closed, render only the main content so the right side panel never mounts
+  // or flashes open during SSR/hydration before collapsing.
+  if (!isPanelOpen) {
+    return (
+      <div className={cn("flex flex-col h-full overflow-hidden", rootClassName)}>
+        <div className={cn("h-full", contentClasses)}>{children}</div>
       </div>
     )
   }
@@ -145,22 +167,19 @@ export function TaskViewSidePanelLayout({
         onLayout={handlePanelResize}
       >
         <ResizablePanel
-          defaultSize={isPanelOpen ? 100 - effectiveSidePanelWidth : 100}
+          defaultSize={100 - effectiveSidePanelWidth}
           minSize={20}
-          maxSize={isPanelOpen ? 100 - SIDE_PANEL_WIDTH_MIN : 100}
+          maxSize={100 - SIDE_PANEL_WIDTH_MIN}
         >
           <div className={cn("h-full", contentClasses)}>{children}</div>
         </ResizablePanel>
-        <ResizableHandle withHandle={false} className={cn(!isPanelOpen && "hidden")} />
+        <ResizableHandle withHandle={false} onDragging={handleDraggingChange} />
         <ResizablePanel
-          defaultSize={isPanelOpen ? effectiveSidePanelWidth : 0}
-          minSize={isPanelOpen ? SIDE_PANEL_WIDTH_MIN : 0}
-          maxSize={isPanelOpen ? SIDE_PANEL_WIDTH_MAX : 0}
-          className={cn(!isPanelOpen && "max-w-0 min-w-0 overflow-hidden")}
+          defaultSize={effectiveSidePanelWidth}
+          minSize={SIDE_PANEL_WIDTH_MIN}
+          maxSize={SIDE_PANEL_WIDTH_MAX}
         >
-          <div className="h-full">
-            {isPanelOpen ? renderSidePanel("resizable") : renderSidePanel()}
-          </div>
+          <div className="h-full">{renderSidePanel("resizable")}</div>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

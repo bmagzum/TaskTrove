@@ -3,7 +3,7 @@
  */
 
 import { atom, type Atom } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import { toast } from "@tasktrove/dom-utils/toast";
 import { showServiceWorkerNotification } from "@tasktrove/dom-utils/notifications";
 
@@ -100,12 +100,46 @@ export function createAtomWithStorage<T>(
     return atom(initialValue);
   }
 
-  return atomWithStorage(
-    `${STORAGE_PREFIX}${key}`,
-    initialValue,
-    undefined, // Use default localStorage
-    options,
-  );
+  const jsonStorage = createJSONStorage<T>(() => window.localStorage);
+
+  const storage =
+    options?.deserialize || options?.serialize
+      ? {
+          getItem: (storageKey: string, initVal: T): T => {
+            try {
+              const raw = window.localStorage.getItem(storageKey);
+              if (raw === null) return initVal;
+              if (options.deserialize) {
+                return options.deserialize(raw);
+              }
+              return jsonStorage.getItem(storageKey, initVal);
+            } catch {
+              return initVal;
+            }
+          },
+          setItem: (storageKey: string, newValue: T): void => {
+            try {
+              if (options.serialize) {
+                window.localStorage.setItem(
+                  storageKey,
+                  options.serialize(newValue),
+                );
+              } else {
+                jsonStorage.setItem(storageKey, newValue);
+              }
+            } catch {
+              // Ignore storage write errors in restricted environments
+            }
+          },
+          removeItem: (storageKey: string): void => {
+            jsonStorage.removeItem(storageKey);
+          },
+        }
+      : jsonStorage;
+
+  return atomWithStorage<T>(`${STORAGE_PREFIX}${key}`, initialValue, storage, {
+    getOnInit: options?.getOnInit,
+  });
 }
 
 // Simple logging function - could be replaced with proper logging later
