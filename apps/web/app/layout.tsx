@@ -44,7 +44,10 @@ export default async function RootLayout({
   return (
     <html lang={language} suppressHydrationWarning>
       <head />
-      <body className={`${inter.variable} ${jetbrainsMono.variable} antialiased`}>
+      <body
+        className={`${inter.variable} ${jetbrainsMono.variable} antialiased`}
+        suppressHydrationWarning
+      >
         <ThemeProvider attribute="data-theme" defaultTheme="system" enableSystem>
           <HalloweenProvider isEnabled={isHalloweenEnabled}>
             <HalloweenTheme isEnabled={isHalloweenEnabled} />
