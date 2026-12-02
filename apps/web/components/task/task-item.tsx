@@ -29,7 +29,6 @@ import { cn, getContrastColor } from "@/lib/utils"
 import { formatTime, getEffectiveEstimation } from "@/lib/utils/time-estimation"
 import { getPriorityColor, getPriorityTextColor } from "@/lib/color-utils"
 import { isPro } from "@/lib/utils/env"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { TaskSchedulePopover } from "./task-schedule-popover"
 import { TaskScheduleTrigger } from "./task-schedule-trigger"
 import { CommentManagementPopover } from "./comment-management-popover"
@@ -349,9 +348,6 @@ export function TaskItem({
   // Subtask estimation picker state
   const [showEstimationPicker, setShowEstimationPicker] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-
-  // Mobile detection
-  const isMobile = useIsMobile()
 
   // Get task data from atoms - MUST be called before any conditional returns
   const allTasks = useAtomValue(tasksAtom)
@@ -736,8 +732,8 @@ export function TaskItem({
     )
   }
 
-  // Compact variant render - only on non-mobile devices
-  if (variant === "compact" && !isMobile) {
+  // Compact variant render (works across both mobile and desktop viewports)
+  if (variant === "compact") {
     return (
       <MaterialCard
         variant="compact"
@@ -752,9 +748,10 @@ export function TaskItem({
         className={cn("group/task", shouldShowHoverHighlight && "bg-accent/50", className)}
         data-task-focused={isSelected}
         data-task-id={task.id}
+        data-variant="compact"
       >
         <div className="p-2">
-          {/* Single row layout - simplified for non-mobile only */}
+          {/* Single row layout */}
           <div className="flex items-center gap-2 min-w-0">
             {/* Task Completion Checkbox */}
             <TaskCheckbox
@@ -808,16 +805,18 @@ export function TaskItem({
             <div className="flex items-center gap-2 text-xs flex-shrink-0">
               <div className="flex items-center gap-1">
                 {/* Due Date/Recurring */}
-                <TaskSchedulePopover taskId={task.id}>
-                  <TaskScheduleTrigger
-                    dueDate={task.dueDate}
-                    dueTime={task.dueTime}
-                    recurring={task.recurring}
-                    recurringMode={task.recurringMode}
-                    completed={isCompleted}
-                    variant="compact"
-                  />
-                </TaskSchedulePopover>
+                <span className={cn(!(task.dueDate || task.recurring) && "hidden sm:inline-flex")}>
+                  <TaskSchedulePopover taskId={task.id}>
+                    <TaskScheduleTrigger
+                      dueDate={task.dueDate}
+                      dueTime={task.dueTime}
+                      recurring={task.recurring}
+                      recurringMode={task.recurringMode}
+                      completed={isCompleted}
+                      variant="compact"
+                    />
+                  </TaskSchedulePopover>
+                </span>
 
                 {/* Priority Flag */}
                 {shouldShowPriority ? (
@@ -834,39 +833,45 @@ export function TaskItem({
                     />
                   </PriorityPopover>
                 ) : (
-                  <PriorityPopover task={task}>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0 cursor-pointer hover:text-foreground hover:bg-accent transition-colors opacity-70 hover:opacity-100">
-                      <Flag className="h-3 w-3" />
-                    </span>
-                  </PriorityPopover>
+                  <span className="hidden sm:inline-flex">
+                    <PriorityPopover task={task}>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0 cursor-pointer hover:text-foreground hover:bg-accent transition-colors opacity-70 hover:opacity-100">
+                        <Flag className="h-3 w-3" />
+                      </span>
+                    </PriorityPopover>
+                  </span>
                 )}
 
                 {/* Subtasks */}
-                <SubtaskPopover task={task}>
-                  <span className="flex items-center gap-1 cursor-pointer hover:text-foreground hover:bg-accent transition-colors">
-                    <CheckSquare className="h-3 w-3" />
-                    {task.subtasks.length > 0 && (
-                      <>
-                        {task.subtasks.filter((s: Subtask) => s.completed).length}/
-                        {task.subtasks.length}
-                      </>
-                    )}
-                  </span>
-                </SubtaskPopover>
+                <span className={cn(task.subtasks.length === 0 && "hidden sm:inline-flex")}>
+                  <SubtaskPopover task={task}>
+                    <span className="flex items-center gap-1 cursor-pointer hover:text-foreground hover:bg-accent transition-colors">
+                      <CheckSquare className="h-3 w-3" />
+                      {task.subtasks.length > 0 && (
+                        <>
+                          {task.subtasks.filter((s: Subtask) => s.completed).length}/
+                          {task.subtasks.length}
+                        </>
+                      )}
+                    </span>
+                  </SubtaskPopover>
+                </span>
 
                 {/* Comments */}
-                <CommentManagementPopover
-                  task={task}
-                  onAddComment={(content) => addComment({ taskId: task.id, content })}
-                >
-                  <span className="flex items-center gap-1 cursor-pointer hover:text-foreground hover:bg-accent transition-colors">
-                    <MessageSquare className="h-3 w-3" />
-                    {task.comments.length > 0 && task.comments.length}
-                  </span>
-                </CommentManagementPopover>
+                <span className={cn(task.comments.length === 0 && "hidden sm:inline-flex")}>
+                  <CommentManagementPopover
+                    task={task}
+                    onAddComment={(content) => addComment({ taskId: task.id, content })}
+                  >
+                    <span className="flex items-center gap-1 cursor-pointer hover:text-foreground hover:bg-accent transition-colors">
+                      <MessageSquare className="h-3 w-3" />
+                      {task.comments.length > 0 && task.comments.length}
+                    </span>
+                  </CommentManagementPopover>
+                </span>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="hidden sm:flex items-center gap-1">
                 {/* Labels */}
                 {task.labels.length > 0 && (
                   <LabelManagementPopover

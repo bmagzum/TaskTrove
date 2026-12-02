@@ -4259,4 +4259,34 @@ describe("TaskItem", () => {
       expect(screen.getByText("30m / 1h")).toBeInTheDocument()
     })
   })
+
+  describe("Compact view on mobile viewports", () => {
+    it("renders the compact single-row layout even on narrow mobile viewports", () => {
+      const originalInnerWidth = window.innerWidth
+      Object.defineProperty(window, "innerWidth", {
+        writable: true,
+        configurable: true,
+        value: 375,
+      })
+
+      try {
+        render(
+          <Provider>
+            <TaskItem taskId={mockTask.id} variant="compact" />
+          </Provider>,
+        )
+
+        const compactCard = screen.getByText("Test Task").closest('[data-variant="compact"]')
+        expect(compactCard).toBeInTheDocument()
+        // Description editor is part of the multi-row default card and must not appear in compact view
+        expect(screen.queryByText("Test description")).not.toBeInTheDocument()
+      } finally {
+        Object.defineProperty(window, "innerWidth", {
+          writable: true,
+          configurable: true,
+          value: originalInnerWidth,
+        })
+      }
+    })
+  })
 })
