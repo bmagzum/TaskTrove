@@ -391,6 +391,13 @@ function TaskPanelContent({
                       : `${formatDurationSummary(estimationProgress.remainingSeconds)} remaining`}
                 </span>
               </div>
+              {estimationProgress.subtasksEstimatedSeconds > 0 && (
+                <div className="text-[11px] text-muted-foreground">
+                  {estimationProgress.ownEstimatedSeconds > 0
+                    ? `Includes ${formatDurationSummary(estimationProgress.ownEstimatedSeconds)} task + ${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)} subtasks`
+                    : `From subtasks (${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)})`}
+                </div>
+              )}
             </div>
           )}
 

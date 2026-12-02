@@ -15,7 +15,7 @@ import { Provider, useSetAtom } from "jotai"
 import { TaskItem } from "./task-item"
 import type { Task } from "@tasktrove/types/core"
 import type { ProjectId, LabelId, TaskId } from "@tasktrove/types/id"
-import { createLabelId, createTaskId, createUserId } from "@tasktrove/types/id"
+import { createLabelId, createSubtaskId, createTaskId, createUserId } from "@tasktrove/types/id"
 import { INBOX_PROJECT_ID } from "@tasktrove/types/constants"
 import { DEFAULT_UUID } from "@tasktrove/constants"
 import {
@@ -4214,6 +4214,49 @@ describe("TaskItem", () => {
         const taskContainer = screen.getByText("Test Task").closest("[data-task-focused]")
         expect(taskContainer).toHaveClass("opacity-60")
       })
+    })
+  })
+
+  describe("Subtask estimation aggregation on task rows", () => {
+    it("displays combined parent + subtask estimation in the logged / estimated badge", () => {
+      const taskWithSubtaskEstimates: Task = {
+        ...mockTask,
+        estimation: 1800, // 30m parent
+        subtasks: [
+          {
+            id: createSubtaskId("33333333-3333-4333-8333-333333333331"),
+            title: "Subtask 1",
+            completed: false,
+            estimation: 900, // 15m
+          },
+          {
+            id: createSubtaskId("33333333-3333-4333-8333-333333333332"),
+            title: "Subtask 2",
+            completed: false,
+            estimation: 900, // 15m
+          },
+        ],
+        timeLogs: [
+          {
+            id: "log-combined-1",
+            date: "2026-05-10",
+            startTime: "10:00",
+            endTime: "10:30",
+            durationSeconds: 1800, // 30m logged
+            source: "pomodoro",
+          },
+        ],
+      }
+      registerTask(taskWithSubtaskEstimates)
+
+      render(
+        <Provider>
+          <TaskItem taskId={taskWithSubtaskEstimates.id} />
+        </Provider>,
+      )
+
+      // 30m logged / (30m parent + 30m subtasks = 1h)
+      expect(screen.getByText("30m / 1h")).toBeInTheDocument()
     })
   })
 })

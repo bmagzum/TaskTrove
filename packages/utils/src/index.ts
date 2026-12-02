@@ -79,7 +79,12 @@ export {
 } from "./file";
 export { getContrastColor } from "./color";
 export { safeSetTimeout, MAX_SAFE_TIMEOUT_DELAY } from "./time";
-export { formatTime, getEffectiveEstimation } from "./time-estimation";
+export {
+  formatTime,
+  getEffectiveEstimation,
+  getSubtasksEstimation,
+  getTaskTotalEstimation,
+} from "./time-estimation";
 export {
   shouldTaskBeInInbox,
   formatZodErrors,

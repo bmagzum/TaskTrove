@@ -1,6 +1,7 @@
 import { atomWithStorage } from "jotai/utils"
 import type { Task, TaskTimeLog, TaskTimeLogSource } from "@tasktrove/types/core"
 import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
+import { getEffectiveEstimation } from "@tasktrove/utils/time-estimation"
 
 export const DEFAULT_MIN_LOG_MINUTES = 1
 export const MAX_MIN_LOG_MINUTES = 60
@@ -243,6 +244,8 @@ export function getTaskLoggedSeconds(task: Task): number {
 
 export interface TaskEstimationProgress {
   estimatedSeconds: number
+  ownEstimatedSeconds: number
+  subtasksEstimatedSeconds: number
   estimatedMinutes: number
   loggedSeconds: number
   totalSeconds: number
@@ -255,14 +258,18 @@ export interface TaskEstimationProgress {
 }
 
 /**
- * Computes logged vs. estimated time progress for a task, optionally including
- * live elapsed seconds from an active Pomodoro/Stopwatch session.
+ * Computes logged vs. estimated time progress for a task (including subtasks'
+ * estimations), optionally including live elapsed seconds from an active
+ * Pomodoro/Stopwatch session.
  */
 export function getTaskEstimationProgress(
   task: Task,
   activeElapsedSeconds: number = 0,
 ): TaskEstimationProgress {
-  const estimatedSeconds = Math.max(0, Math.round(task.estimation ?? 0))
+  const { estimation, ownEstimation, subtasksEstimation } = getEffectiveEstimation(task)
+  const estimatedSeconds = Math.max(0, Math.round(estimation))
+  const ownEstimatedSeconds = Math.max(0, Math.round(ownEstimation))
+  const subtasksEstimatedSeconds = Math.max(0, Math.round(subtasksEstimation))
   const loggedSeconds = getTaskLoggedSeconds(task)
   const liveSeconds = Math.max(0, Math.round(activeElapsedSeconds))
   const totalSeconds = loggedSeconds + liveSeconds
@@ -278,6 +285,8 @@ export function getTaskEstimationProgress(
 
   return {
     estimatedSeconds,
+    ownEstimatedSeconds,
+    subtasksEstimatedSeconds,
     estimatedMinutes,
     loggedSeconds,
     totalSeconds,

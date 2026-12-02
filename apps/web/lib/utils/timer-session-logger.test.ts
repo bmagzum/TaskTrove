@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Task, TaskTimeLog } from "@tasktrove/types/core"
-import { createTaskId } from "@tasktrove/types/id"
+import { createSubtaskId, createTaskId } from "@tasktrove/types/id"
 import {
   buildDeleteTimeLogRequest,
   buildTimerTaskUpdate,
@@ -227,5 +227,60 @@ describe("timer-session-logger", () => {
     expect(over.remainingMinutes).toBe(0)
     expect(over.overSeconds).toBe(600)
     expect(over.isOverEstimate).toBe(true)
+  })
+
+  it("includes subtask estimations in logged vs estimated progress", () => {
+    const taskWithOwnAndSubtasks = makeTask({
+      estimation: 1800, // 30m parent
+      subtasks: [
+        {
+          id: createSubtaskId("22222222-2222-4222-8222-222222222221"),
+          title: "Sub 1",
+          completed: false,
+          estimation: 900, // 15m
+        },
+        {
+          id: createSubtaskId("22222222-2222-4222-8222-222222222222"),
+          title: "Sub 2",
+          completed: false,
+          estimation: 900, // 15m
+        },
+      ],
+      timeLogs: [
+        {
+          id: "l2",
+          date: "2026-05-10",
+          startTime: "10:00",
+          endTime: "10:30",
+          durationSeconds: 1800, // 30m logged
+          source: "pomodoro",
+        },
+      ],
+    })
+
+    const combined = getTaskEstimationProgress(taskWithOwnAndSubtasks)
+    expect(combined.estimatedSeconds).toBe(3600) // 1h total
+    expect(combined.ownEstimatedSeconds).toBe(1800)
+    expect(combined.subtasksEstimatedSeconds).toBe(1800)
+    expect(combined.percent).toBe(50)
+    expect(combined.remainingSeconds).toBe(1800)
+
+    const taskWithOnlySubtaskEstimates = makeTask({
+      subtasks: [
+        {
+          id: createSubtaskId("22222222-2222-4222-8222-222222222223"),
+          title: "Sub 3",
+          completed: false,
+          estimation: 1500, // 25m
+        },
+      ],
+    })
+
+    const subtasksOnly = getTaskEstimationProgress(taskWithOnlySubtaskEstimates)
+    expect(subtasksOnly.hasEstimate).toBe(true)
+    expect(subtasksOnly.estimatedSeconds).toBe(1500)
+    expect(subtasksOnly.ownEstimatedSeconds).toBe(0)
+    expect(subtasksOnly.subtasksEstimatedSeconds).toBe(1500)
+    expect(subtasksOnly.remainingMinutes).toBe(25)
   })
 })

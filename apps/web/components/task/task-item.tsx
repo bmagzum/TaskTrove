@@ -118,11 +118,19 @@ function TimeEstimationTrigger({
         : pomodoro.elapsedTime) / 1000
     : 0
 
-  const { estimation, isFromSubtasks } = getEffectiveEstimation(task)
+  const { estimation, ownEstimation, subtasksEstimation } = getEffectiveEstimation(task)
   const totalLoggedSeconds = getTaskLoggedSeconds(task) + liveElapsedSeconds
   const hasEstimate = estimation > 0
   const hasLogged = totalLoggedSeconds > 0 || isActiveTimer
   const hasDisplay = hasEstimate || hasLogged
+  const isPurelyFromSubtasks = ownEstimation === 0 && subtasksEstimation > 0
+
+  const estimateBreakdown =
+    subtasksEstimation > 0
+      ? ownEstimation > 0
+        ? ` (${formatDurationSummary(ownEstimation)} task + ${formatDurationSummary(subtasksEstimation)} subtasks)`
+        : " (from subtasks)"
+      : ""
 
   const displayLabel =
     hasLogged && hasEstimate
@@ -144,11 +152,11 @@ function TimeEstimationTrigger({
       )}
       title={
         hasLogged && hasEstimate
-          ? `Logged ${formatDurationSummary(totalLoggedSeconds)} of ${formatDurationSummary(estimation)} estimated`
+          ? `Logged ${formatDurationSummary(totalLoggedSeconds)} of ${formatDurationSummary(estimation)} estimated${estimateBreakdown}`
           : hasLogged
             ? `Logged ${formatDurationSummary(totalLoggedSeconds)}`
             : hasEstimate
-              ? `Estimated ${formatTime(estimation)}`
+              ? `Estimated ${formatTime(estimation)}${estimateBreakdown}`
               : "Set time estimate"
       }
     >
@@ -158,7 +166,7 @@ function TimeEstimationTrigger({
           className={cn(
             compact ? "text-[11px]" : "text-xs",
             "font-medium leading-none whitespace-nowrap",
-            !hasLogged && isFromSubtasks && "border-b border-dotted border-current",
+            !hasLogged && isPurelyFromSubtasks && "border-b border-dotted border-current",
           )}
         >
           {displayLabel}

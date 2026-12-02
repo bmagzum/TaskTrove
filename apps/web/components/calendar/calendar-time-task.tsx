@@ -24,6 +24,7 @@ import { DraggableTaskElement } from "@/components/task/draggable-task-element"
 import { MaterialCard } from "@/components/ui/custom/material-card"
 import { cn } from "@/lib/utils"
 import { getPriorityColor } from "@/lib/color-utils"
+import { getEffectiveEstimation } from "@/lib/utils/time-estimation"
 import { useTaskMultiSelectClick } from "@/hooks/use-task-multi-select"
 import {
   DEFAULT_TASK_DURATION,
@@ -101,11 +102,12 @@ export function CalendarTimeTask({
     if (timeLog) {
       return Math.max(1, timeLog.durationSeconds / 60)
     }
-    const baseMinutes = task.estimation
-      ? Math.max(0, task.estimation / 60)
+    const effectiveEstimation = getEffectiveEstimation(task).estimation
+    const baseMinutes = effectiveEstimation
+      ? Math.max(0, effectiveEstimation / 60)
       : DEFAULT_TASK_DURATION / 60
     return baseMinutes
-  }, [task.estimation, timeLog])
+  }, [task, timeLog])
 
   const baseRange = useMemo<TimeRangeMinutes>(
     () => ({

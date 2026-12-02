@@ -43,6 +43,7 @@ import type { Task, TaskTimeLog, Project } from "@tasktrove/types/core"
 import type { WeekStartsOn } from "@tasktrove/types/settings"
 import type { ProjectId, TaskId } from "@tasktrove/types/id"
 import { log } from "@/lib/utils/logger"
+import { getEffectiveEstimation } from "@/lib/utils/time-estimation"
 import type { CalendarTaskPosition } from "@/lib/calendar/types"
 import { extractTaskIdsFromDragData } from "@/lib/calendar/types"
 import { handleTaskTimeSlotDrop } from "@/lib/calendar/time-slot-drop"
@@ -253,8 +254,9 @@ const calculateTaskPosition = (
   // Calculate position and height based on fixed pixel scale
   const top = startMinutes * pixelsPerMinute
 
-  const durationMinutes = task.estimation
-    ? Math.max(0, task.estimation / 60)
+  const effectiveEstimation = getEffectiveEstimation(task).estimation
+  const durationMinutes = effectiveEstimation
+    ? Math.max(0, effectiveEstimation / 60)
     : DEFAULT_TASK_DURATION / 60
   const height = Math.max(1, durationMinutes * pixelsPerMinute)
   const endMinutes = Math.min(MINUTES_PER_DAY, startMinutes + durationMinutes)
