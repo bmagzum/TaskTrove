@@ -1,29 +1,21 @@
 "use client"
 
 import React, { useState } from "react"
-import { ChevronsUpDown, LogOut, Settings, User, AlertTriangle } from "lucide-react"
+import { LogOut, Settings, User, AlertTriangle } from "lucide-react"
 import { signOut } from "next-auth/react"
 import { toast } from "@/lib/toast"
 import { useAtomValue, useSetAtom } from "jotai"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/custom/sidebar"
+import { SidebarMenu, SidebarMenuItem } from "@/components/ui/custom/sidebar"
 import { useTranslation } from "@tasktrove/i18n"
 import { userAtom } from "@tasktrove/atoms/data/base/atoms"
 import { openSettingsDialogAtom, openUserProfileDialogAtom } from "@tasktrove/atoms/ui/dialogs"
-import { ComingSoonWrapper } from "@/components/ui/coming-soon-wrapper"
 import { LogoutConfirmDialog } from "@/components/dialogs/logout-confirm-dialog"
 import { refreshBrowser } from "@tasktrove/dom-utils"
 import { UserAvatar } from "@/components/ui/custom/user-avatar"
 import { RoleBadge } from "@/components/navigation/role-badge"
 import { isMobileApp } from "@/lib/utils/env"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 
 interface ContextMenuItem {
   icon: React.ComponentType<{ className?: string }>
@@ -48,16 +40,15 @@ export type NavUserMenuItem = ContextMenuItem
 type NavUserProps = {
   /** Optional override for sign-out handling (e.g., mobile clears stored tokens). */
   onSignOut?: () => Promise<void> | void
-  /** Optional issue banner shown in the dropdown + badge on the trigger (mobile). */
+  /** Optional issue banner shown via alert icon + badge on the user row. */
   issue?: NavUserIssue | NavUserIssue[] | null
-  /** Optional menu items to prepend to the default list. */
+  /** Optional extra action items to prepend to the inline icon buttons. */
   extraMenuItems?: ContextMenuItem[]
-  /** Optional corner badge rendered on the trigger (mobile). */
+  /** Optional corner badge rendered on the avatar. */
   cornerBadge?: React.ReactNode
 }
 
 export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUserProps = {}) {
-  // Translation setup
   const { t } = useTranslation("navigation")
 
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
@@ -66,7 +57,6 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
   const openSettingsDialog = useSetAtom(openSettingsDialogAtom)
   const openUserProfileDialog = useSetAtom(openUserProfileDialogAtom)
 
-  // Get user data from atom
   const user = useAtomValue(userAtom)
 
   const issues = Array.isArray(issue) ? issue.filter(Boolean) : issue ? [issue] : []
@@ -95,57 +85,6 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
   ) : null
   const triggerBadge = cornerBadge ?? issueBadge
 
-  const issueBanner = issues.length ? (
-    <>
-      <DropdownMenuGroup>
-        {issues.map((item, index) => (
-          <DropdownMenuItem
-            key={`${item.label}-${index}`}
-            onSelect={(event) => event.preventDefault()}
-            className="cursor-default focus:bg-background"
-          >
-            <div className="flex items-start gap-2">
-              <AlertTriangle
-                className={`mt-0.5 h-4 w-4 ${getIssueIconClass(item.variant ?? "warning")}`}
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold leading-tight">{item.label}</p>
-                {item.description && (
-                  <p className="text-xs leading-snug text-muted-foreground whitespace-pre-line">
-                    {item.description}
-                  </p>
-                )}
-                {item.details && (
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-primary hover:underline"
-                    onClick={() => {
-                      setIssueDialogIssue(item)
-                      setIssueDialogOpen(true)
-                    }}
-                  >
-                    Details
-                  </button>
-                )}
-                {item.linkHref && (
-                  <a
-                    className="text-xs font-semibold text-primary hover:underline"
-                    href={item.linkHref}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {item.linkLabel ?? "View guide"}
-                  </a>
-                )}
-              </div>
-            </div>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator />
-    </>
-  ) : null
-
   const handleSignOut = () => {
     setLogoutDialogOpen(true)
   }
@@ -161,115 +100,157 @@ export function NavUser({ onSignOut, issue, extraMenuItems, cornerBadge }: NavUs
     refreshBrowser()
   }
 
-  const visibleMenuItems: ContextMenuItem[] = extraMenuItems?.length ? [...extraMenuItems] : []
+  const settingsLabel = t("userMenu.settings", "Settings")
+  const editProfileLabel = t("userMenu.editProfile", "Edit Profile")
+  const signOutLabel = t("userMenu.signOut", "Sign out")
 
-  const dropdownTrigger = isMobileApp() ? (
+  const actionItems: ContextMenuItem[] = [
+    ...(extraMenuItems ?? []),
+    {
+      icon: Settings,
+      label: settingsLabel,
+      onClick: openSettingsDialog,
+    },
+    {
+      icon: User,
+      label: editProfileLabel,
+      onClick: openUserProfileDialog,
+    },
+    {
+      icon: LogOut,
+      label: signOutLabel,
+      onClick: handleSignOut,
+    },
+  ]
+
+  const userRow = isMobileApp() ? (
     <div className="relative">
-      <button type="button" className="flex items-center justify-center">
+      <button
+        type="button"
+        onClick={openSettingsDialog}
+        aria-label={settingsLabel}
+        title={settingsLabel}
+        className="flex items-center justify-center cursor-pointer"
+      >
         <UserAvatar username={user.username} avatar={user.avatar} size={8} showInitials={true} />
       </button>
       {triggerBadge}
     </div>
   ) : (
-    <SidebarMenuButton
-      size="lg"
-      className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+    <div
+      data-testid="nav-user-row"
+      className={cn(
+        "group/user flex w-full items-center gap-2 rounded-md p-2 text-left text-sm transition-colors",
+        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        "group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0",
+      )}
     >
-      <UserAvatar
-        username={user.username}
-        avatar={user.avatar}
-        size="sm"
-        showInitials={true}
-        className="ring-2 ring-background"
-      />
-      <div className="flex flex-1 items-center gap-1.5 text-left text-sm leading-tight">
+      <div className="relative flex-shrink-0">
+        <UserAvatar
+          username={user.username}
+          avatar={user.avatar}
+          size="sm"
+          showInitials={true}
+          className="ring-2 ring-background"
+        />
+        {triggerBadge}
+      </div>
+
+      <div className="flex flex-1 items-center gap-1.5 min-w-0 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
         <span className="truncate font-semibold">{user.username}</span>
         <RoleBadge user={user} />
       </div>
-      <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />
-    </SidebarMenuButton>
-  )
 
-  const dropdown = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{dropdownTrigger}</DropdownMenuTrigger>
-      <DropdownMenuContent
-        className="w-[--radix-dropdown-menu-trigger-width] min-w-48 rounded-lg"
-        side={isMobileApp() ? "bottom" : "right"}
-        align="end"
-        sideOffset={4}
-      >
-        {issueBanner}
-        {visibleMenuItems.length > 0 && (
-          <>
-            <DropdownMenuGroup>
-              {visibleMenuItems.map((item, index) => (
-                <DropdownMenuItem
-                  key={index}
-                  onClick={item.comingSoon ? undefined : item.onClick}
-                  className={`cursor-pointer ${item.itemClassName ?? ""}`}
-                >
-                  {item.comingSoon ? (
-                    <ComingSoonWrapper
-                      disabled={true}
-                      featureName={item.label}
-                      className="flex items-center w-full"
-                    >
-                      <item.icon className="mr-4 h-4 w-4" />
-                      {item.label}
-                    </ComingSoonWrapper>
-                  ) : (
-                    <>
-                      <item.icon className={`mr-2 h-4 w-4 ${item.iconClassName ?? ""}`} />
-                      {item.label}
-                    </>
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
+      <div
+        data-testid="nav-user-actions"
+        className={cn(
+          "ml-auto flex items-center gap-0.5 shrink-0 transition-opacity",
+          "opacity-0 pointer-events-none",
+          "group-hover/user:opacity-100 group-hover/user:pointer-events-auto",
+          "focus-within:opacity-100 focus-within:pointer-events-auto",
+          "max-sm:opacity-100 max-sm:pointer-events-auto",
+          "group-data-[collapsible=icon]:hidden",
         )}
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={openSettingsDialog} className="cursor-pointer">
-            <Settings className="mr-2 h-4 w-4" />
-            {t("userMenu.settings", "Settings")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={openUserProfileDialog} className="cursor-pointer">
-            <User className="mr-2 h-4 w-4" />
-            {t("userMenu.editProfile", "Edit Profile")}
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
-            <LogOut className="mr-2 h-4 w-4" />
-            {t("userMenu.signOut", "Sign out")}
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      >
+        {primaryIssue && (
+          <button
+            type="button"
+            onClick={() => {
+              setIssueDialogIssue(primaryIssue)
+              setIssueDialogOpen(true)
+            }}
+            aria-label={primaryIssue.label}
+            title={
+              primaryIssue.description
+                ? `${primaryIssue.label}: ${primaryIssue.description}`
+                : primaryIssue.label
+            }
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground transition-colors cursor-pointer"
+          >
+            <AlertTriangle
+              className={cn("h-4 w-4", getIssueIconClass(primaryIssue.variant ?? "warning"))}
+            />
+          </button>
+        )}
+        {actionItems.map((item, index) => {
+          const Icon = item.icon
+          return (
+            <button
+              key={`${item.label}-${index}`}
+              type="button"
+              onClick={item.comingSoon ? undefined : item.onClick}
+              disabled={item.comingSoon}
+              aria-label={item.label}
+              title={item.label}
+              className={cn(
+                "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+                item.itemClassName,
+              )}
+            >
+              <Icon className={cn("h-4 w-4", item.iconClassName)} />
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 
   return (
     <>
       {isMobileApp() ? (
         <SidebarMenu className="items-center">
-          <SidebarMenuItem>{dropdown}</SidebarMenuItem>
+          <SidebarMenuItem>{userRow}</SidebarMenuItem>
         </SidebarMenu>
       ) : (
-        dropdown
+        userRow
       )}
 
-      {issueDialogIssue?.details && (
+      {issueDialogIssue && (
         <Dialog open={issueDialogOpen} onOpenChange={setIssueDialogOpen}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
               <DialogTitle>{issueDialogIssue.label}</DialogTitle>
             </DialogHeader>
-            <pre className="max-h-[60vh] whitespace-pre-wrap rounded-md bg-muted p-3 text-xs text-foreground">
-              {issueDialogIssue.details}
-            </pre>
+            {issueDialogIssue.description && (
+              <p className="text-sm text-muted-foreground whitespace-pre-line">
+                {issueDialogIssue.description}
+              </p>
+            )}
+            {issueDialogIssue.details && (
+              <pre className="max-h-[60vh] whitespace-pre-wrap rounded-md bg-muted p-3 text-xs text-foreground">
+                {issueDialogIssue.details}
+              </pre>
+            )}
+            {issueDialogIssue.linkHref && (
+              <a
+                className="text-xs font-semibold text-primary hover:underline"
+                href={issueDialogIssue.linkHref}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {issueDialogIssue.linkLabel ?? "View guide"}
+              </a>
+            )}
           </DialogContent>
         </Dialog>
       )}

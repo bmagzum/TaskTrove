@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@/test-utils"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NavUser } from "./nav-user"
 import { SidebarProvider } from "@/components/ui/custom/sidebar"
+import { openSettingsDialogAtom, openUserProfileDialogAtom } from "@tasktrove/atoms/ui/dialogs"
 
 // Mock next-auth/react
 vi.mock("next-auth/react", () => ({
@@ -16,8 +17,6 @@ vi.mock("@/lib/toast", () => ({
   },
 }))
 
-// Note: Atom mocks are now centralized in test-utils/atoms-mocks.ts
-
 // Mock jotai hooks
 vi.mock("jotai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("jotai")>()
@@ -27,63 +26,6 @@ vi.mock("jotai", async (importOriginal) => {
     useSetAtom: vi.fn(),
   }
 })
-
-// Mock ComingSoonWrapper
-vi.mock("@/components/ui/coming-soon-wrapper", () => ({
-  ComingSoonWrapper: ({ children }: { children: React.ReactNode }) => children,
-}))
-
-// Mock dropdown menu components to avoid portal rendering issues
-vi.mock("@/components/ui/dropdown-menu", () => ({
-  DropdownMenu: ({
-    children,
-    open,
-    onOpenChange,
-  }: {
-    children: React.ReactNode
-    open?: boolean
-    onOpenChange?: (open: boolean) => void
-  }) => {
-    void onOpenChange // Mark as intentionally unused
-    return (
-      <div data-testid="dropdown-menu" data-open={open}>
-        {children}
-      </div>
-    )
-  },
-  DropdownMenuTrigger: ({
-    children,
-    asChild,
-  }: {
-    children: React.ReactNode
-    asChild?: boolean
-  }) => (
-    <div data-testid="dropdown-trigger" onClick={() => {}}>
-      {asChild ? children : <div>{children}</div>}
-    </div>
-  ),
-  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dropdown-content">{children}</div>
-  ),
-  DropdownMenuLabel: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dropdown-label">{children}</div>
-  ),
-  DropdownMenuItem: ({
-    children,
-    onClick,
-  }: {
-    children: React.ReactNode
-    onClick?: () => void
-  }) => (
-    <div data-testid="dropdown-item" onClick={onClick}>
-      {children}
-    </div>
-  ),
-  DropdownMenuGroup: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dropdown-group">{children}</div>
-  ),
-  DropdownMenuSeparator: () => <div data-testid="dropdown-separator" />,
-}))
 
 // Mock LogoutConfirmDialog
 const mockLogoutConfirmDialog = vi.fn()
@@ -117,13 +59,21 @@ describe("NavUser", () => {
     avatar: "https://example.com/avatar.jpg",
   }
 
+  let mockOpenSettings: ReturnType<typeof vi.fn>
+  let mockOpenUserProfile: ReturnType<typeof vi.fn>
+
   beforeEach(async () => {
     vi.clearAllMocks()
+    mockOpenSettings = vi.fn()
+    mockOpenUserProfile = vi.fn()
 
-    // Mock useAtomValue to return our mock user data
     const { useAtomValue, useSetAtom } = vi.mocked(await import("jotai"))
     useAtomValue.mockReturnValue(mockUser)
-    useSetAtom.mockReturnValue(vi.fn())
+    useSetAtom.mockImplementation((atomArg: unknown) => {
+      if (atomArg === openSettingsDialogAtom) return mockOpenSettings
+      if (atomArg === openUserProfileDialogAtom) return mockOpenUserProfile
+      return vi.fn()
+    })
   })
 
   it("renders user information correctly", () => {
@@ -133,51 +83,61 @@ describe("NavUser", () => {
       </TestWrapper>,
     )
 
-    const nameElements = screen.getAllByText("John Doe")
-    expect(nameElements.length).toBeGreaterThan(0)
-    expect(nameElements[0]).toBeInTheDocument()
-    // Email is no longer displayed
+    expect(screen.getByText("John Doe")).toBeInTheDocument()
   })
 
-  it("has clickable dropdown trigger", () => {
+  it("renders inline icon-only hover-revealed action buttons without visible text labels", () => {
     render(
       <TestWrapper>
         <NavUser />
       </TestWrapper>,
     )
 
-    // Get the dropdown trigger specifically (by data-sidebar attribute)
-    const trigger = screen.getByTestId("dropdown-trigger").querySelector("button")
-    expect(trigger).toBeInTheDocument()
+    const actionsContainer = screen.getByTestId("nav-user-actions")
+    expect(actionsContainer).toHaveClass(
+      "ml-auto",
+      "opacity-0",
+      "pointer-events-none",
+      "group-hover/user:opacity-100",
+      "group-hover/user:pointer-events-auto",
+      "focus-within:opacity-100",
+      "max-sm:opacity-100",
+      "group-data-[collapsible=icon]:hidden",
+    )
 
-    // Test that the button can be clicked without errors
-    if (trigger) {
-      fireEvent.click(trigger)
-      expect(trigger).toBeInTheDocument()
-    }
+    const settingsBtn = screen.getByRole("button", { name: "Settings" })
+    const editProfileBtn = screen.getByRole("button", { name: "Edit Profile" })
+    const signOutBtn = screen.getByRole("button", { name: "Sign out" })
+
+    // Accessible hover tooltips via title and aria-label, no visible text content
+    expect(settingsBtn).toHaveAttribute("title", "Settings")
+    expect(editProfileBtn).toHaveAttribute("title", "Edit Profile")
+    expect(signOutBtn).toHaveAttribute("title", "Sign out")
+
+    expect(settingsBtn).toHaveTextContent("")
+    expect(editProfileBtn).toHaveTextContent("")
+    expect(signOutBtn).toHaveTextContent("")
+
+    expect(screen.queryByText("Settings")).not.toBeInTheDocument()
+    expect(screen.queryByText("Edit Profile")).not.toBeInTheDocument()
+    expect(screen.queryByText("Sign out")).not.toBeInTheDocument()
   })
 
-  it("renders Settings, Edit Profile, and Sign out as direct vertical menu items", () => {
+  it("triggers Settings and Edit Profile actions when their icon buttons are clicked", () => {
     render(
       <TestWrapper>
         <NavUser />
       </TestWrapper>,
     )
 
-    expect(screen.getByText("Settings")).toBeInTheDocument()
-    expect(screen.getByText("Edit Profile")).toBeInTheDocument()
-    expect(screen.getByText("Sign out")).toBeInTheDocument()
-    expect(screen.queryByTestId("dropdown-label")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+    expect(mockOpenSettings).toHaveBeenCalledTimes(1)
 
-    expect(screen.queryByText("Report Bug")).not.toBeInTheDocument()
-    expect(screen.queryByText("Github")).not.toBeInTheDocument()
-    expect(screen.queryByText("Community")).not.toBeInTheDocument()
-    expect(screen.queryByText("Install App")).not.toBeInTheDocument()
-    expect(screen.queryByText("About")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Edit Profile" }))
+    expect(mockOpenUserProfile).toHaveBeenCalledTimes(1)
   })
 
   it("renders fallback avatar when no avatar provided", async () => {
-    // Mock useAtomValue to return user without avatar
     const { useAtomValue } = vi.mocked(await import("jotai"))
     useAtomValue.mockReturnValue({
       username: "John Doe",
@@ -189,13 +149,11 @@ describe("NavUser", () => {
       </TestWrapper>,
     )
 
-    // Check that initials are shown in avatar fallback (first letter of username)
     const initials = screen.getAllByText("J")
     expect(initials.length).toBeGreaterThan(0)
   })
 
   it("truncates long names", async () => {
-    // Mock useAtomValue to return user with long name
     const { useAtomValue } = vi.mocked(await import("jotai"))
     useAtomValue.mockReturnValue({
       username: "Very Long Name That Should Be Truncated",
@@ -207,41 +165,19 @@ describe("NavUser", () => {
       </TestWrapper>,
     )
 
-    const nameElements = screen.getAllByText("Very Long Name That Should Be Truncated")
-    expect(nameElements.length).toBeGreaterThan(0)
-
-    const nameElement = nameElements[0]
+    const nameElement = screen.getByText("Very Long Name That Should Be Truncated")
     expect(nameElement).toHaveClass("truncate")
   })
 
-  describe("User Profile Functionality", () => {
-    it("renders clickable Edit Profile menu item", () => {
-      render(
-        <TestWrapper>
-          <NavUser />
-        </TestWrapper>,
-      )
-
-      const editProfileItem = screen.getByText("Edit Profile")
-      expect(editProfileItem).toBeInTheDocument()
-
-      fireEvent.click(editProfileItem)
-      expect(editProfileItem).toBeInTheDocument()
-    })
-  })
-
   describe("Logout Functionality", () => {
-    it("opens logout confirmation dialog when Sign out is clicked", () => {
+    it("opens logout confirmation dialog when Sign out icon button is clicked", () => {
       render(
         <TestWrapper>
           <NavUser />
         </TestWrapper>,
       )
 
-      const logoutItem = screen.getByText("Sign out")
-      expect(logoutItem).toBeInTheDocument()
-
-      fireEvent.click(logoutItem)
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
 
       expect(mockLogoutConfirmDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -257,10 +193,8 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      fireEvent.click(screen.getByText("Sign out"))
-
-      const confirmButton = screen.getByTestId("logout-confirm-button")
-      fireEvent.click(confirmButton)
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
+      fireEvent.click(screen.getByTestId("logout-confirm-button"))
 
       const { signOut } = await import("next-auth/react")
       expect(signOut).toHaveBeenCalledTimes(1)
@@ -275,10 +209,8 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      fireEvent.click(screen.getByText("Sign out"))
-
-      const confirmButton = screen.getByTestId("logout-confirm-button")
-      fireEvent.click(confirmButton)
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
+      fireEvent.click(screen.getByTestId("logout-confirm-button"))
 
       await waitFor(() => {
         expect(customSignOut).toHaveBeenCalled()
@@ -297,10 +229,8 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      fireEvent.click(screen.getByText("Sign out"))
-
-      const confirmButton = screen.getByTestId("logout-confirm-button")
-      fireEvent.click(confirmButton)
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
+      fireEvent.click(screen.getByTestId("logout-confirm-button"))
 
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith("Signed out")
@@ -314,12 +244,10 @@ describe("NavUser", () => {
         </TestWrapper>,
       )
 
-      fireEvent.click(screen.getByText("Sign out"))
-
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
       expect(screen.getByTestId("logout-confirm-dialog")).toBeInTheDocument()
 
-      const cancelButton = screen.getByTestId("logout-cancel-button")
-      fireEvent.click(cancelButton)
+      fireEvent.click(screen.getByTestId("logout-cancel-button"))
 
       expect(mockLogoutConfirmDialog).toHaveBeenCalledWith(
         expect.objectContaining({
