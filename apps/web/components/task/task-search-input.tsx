@@ -69,10 +69,10 @@ export function TaskSearchInput({
   return (
     <div
       className={cn(
-        "relative h-9 rounded-md transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+        "relative h-9 shrink-0 rounded-md transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
         "overflow-hidden cursor-pointer",
         isSearchOpen
-          ? "w-64 bg-transparent border-1 border-foreground/20"
+          ? "w-44 sm:w-64 bg-transparent border-1 border-foreground/20"
           : "w-9 bg-transparent hover:bg-accent/60 border border-transparent",
         className,
       )}

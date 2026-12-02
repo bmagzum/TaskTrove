@@ -63,6 +63,8 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
   const completedToggleLabel = showCompleted
     ? t("actions.hideCompleted", "Hide Completed")
     : t("actions.showCompleted", "Show Completed")
+  const addSectionLabel = t("actions.addSection", "Add Section")
+  const addTaskLabel = t("actions.addTask", "Add Task")
 
   const isProjectContext =
     routeContext.routeType === "project" && isValidProjectId(routeContext.viewId)
@@ -79,8 +81,8 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
 
   return (
     <div className={cn("my-2 sticky z-10", hasSelection ? "top-14 pt-0" : "top-0", className)}>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 overflow-x-auto sm:overflow-visible">
           <TaskFilterControls />
           {!isCalendarMode && <TaskSortControls />}
           {!isCalendarMode && <TaskGroupControls />}
@@ -89,7 +91,7 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 w-9 p-0 cursor-pointer"
+              className="h-9 w-9 p-0 shrink-0 cursor-pointer"
               aria-label={completedToggleLabel}
               aria-pressed={showCompleted}
               title={completedToggleLabel}
@@ -100,27 +102,31 @@ export function ProjectViewToolbar({ className, extraActions }: ProjectViewToolb
           )}
           <TaskSearchInput />
         </div>
-        <div className="flex items-center gap-2 shrink-0 mr-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:mr-2">
           {isProjectContext && (
             <Button
+              type="button"
               onClick={handleAddSection}
               variant="outline"
               size="sm"
-              className="shadow-sm shrink-0"
+              className="h-9 w-9 p-0 shadow-sm shrink-0 cursor-pointer"
+              aria-label={addSectionLabel}
+              title={addSectionLabel}
             >
-              <FolderPlus className="h-4 w-4 mr-1.5" />
-              {t("actions.addSection", "Add Section")}
+              <FolderPlus className="h-4 w-4" />
             </Button>
           )}
           {leftExtraActions}
           <Button
+            type="button"
             onClick={() => openQuickAddAction()}
             variant="default"
             size="sm"
-            className="shadow-sm shrink-0"
+            className="h-9 w-9 p-0 shadow-sm shrink-0 cursor-pointer"
+            aria-label={addTaskLabel}
+            title={addTaskLabel}
           >
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t("actions.addTask", "Add Task")}
+            <Plus className="h-4 w-4" />
           </Button>
           {rightExtraActions}
         </div>
