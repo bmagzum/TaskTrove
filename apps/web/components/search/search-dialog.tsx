@@ -198,7 +198,7 @@ export function SearchDialog() {
                   {searchResults.map((task) => (
                     <div
                       key={task.id}
-                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent cursor-pointer transition-colors"
+                      className="flex items-start gap-3 p-3 rounded-lg hover:bg-accent cursor-pointer transition-colors"
                       onClick={() => {
                         closeDialog()
                         focusTaskFromSearch(task)
@@ -207,7 +207,7 @@ export function SearchDialog() {
                       <TaskCheckbox
                         checked={task.completed}
                         hasDescription={Boolean(task.description?.trim())}
-                        className="pointer-events-none"
+                        className="mt-[4.5px] pointer-events-none"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">

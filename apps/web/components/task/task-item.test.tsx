@@ -3335,8 +3335,8 @@ describe("TaskItem", () => {
 
       const container = screen.getByText("Test Subtask").closest(".group\\/task")
 
-      // Should have minimal styling (flex layout, items-center, padding)
-      expect(container).toHaveClass("group/task", "flex", "items-center", "p-2")
+      // Should have minimal styling (flex layout, items-start to align with line 1, padding)
+      expect(container).toHaveClass("group/task", "flex", "items-start", "p-2")
       expect(container).toHaveClass("rounded-lg", "transition-all")
       // Background styling removed for consistency with other variants
     })

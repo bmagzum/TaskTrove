@@ -766,7 +766,7 @@ export function TaskItem({
             />
 
             {/* Title */}
-            <div className="flex-1 min-w-0 max-w-full">
+            <div className="flex-1 min-w-0 max-w-full flex items-center">
               {compactTitleEditable ? (
                 <LinkifiedEditableDiv
                   as="span"
@@ -1007,7 +1007,7 @@ export function TaskItem({
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
-              className="mt-0.5"
+              className="mt-[5px]"
               data-action="toggle"
               priority={task.priority}
               hasDescription={Boolean(task.description?.trim())}
@@ -1175,7 +1175,7 @@ export function TaskItem({
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
-              className="mt-0.5"
+              className="mt-[5px]"
               hasDescription={Boolean(task.description?.trim())}
               data-action="toggle"
             />
@@ -1478,21 +1478,21 @@ export function TaskItem({
         onMouseEnter={handleTaskMouseEnter}
         onMouseLeave={handleTaskMouseLeave}
         className={cn(
-          "group/task flex items-center",
+          "group/task flex items-start",
           shouldShowHoverHighlight && "bg-accent/50",
           className,
         )}
         data-task-id={task.id}
       >
         {/* Drag handle for subtasks */}
-        <div className="flex items-center mr-2 cursor-grab active:cursor-grabbing">
+        <div className="flex items-center mt-[6.5px] mr-2 cursor-grab active:cursor-grabbing">
           <GripVertical className="h-3 w-3 text-muted-foreground" />
         </div>
         <TaskCheckbox
           checked={task.completed}
           onCheckedChange={() => handleSubtaskToggle()}
           hasDescription={Boolean(task.description?.trim())}
-          className="mr-3"
+          className="mt-[5.5px] mr-3"
         />
         <LinkifiedEditableDiv
           as="span"
@@ -1586,7 +1586,7 @@ export function TaskItem({
           <TaskCheckbox
             checked={task.completed}
             onCheckedChange={() => toggleTask(task.id)}
-            className="mt-0.5"
+            className="mt-[5px]"
             hasDescription={Boolean(task.description?.trim())}
             data-action="toggle"
           />
