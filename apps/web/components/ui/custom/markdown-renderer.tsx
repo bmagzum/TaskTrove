@@ -12,6 +12,7 @@ type InlineNode =
   | { readonly type: "strike"; readonly children: readonly InlineNode[] }
   | { readonly type: "code"; readonly value: string }
   | { readonly type: "link"; readonly href: string; readonly children: readonly InlineNode[] }
+  | { readonly type: "image"; readonly src: string; readonly alt: string }
   | { readonly type: "lineBreak" }
 
 type ListItemNode = {
@@ -41,6 +42,7 @@ type BlockNode =
 
 interface RenderOptions {
   readonly onTaskItemToggle?: (taskIndex: number) => void
+  readonly onImageClick?: (image: { src: string; alt: string }) => void
   readonly className?: string
   readonly inLink?: boolean
   counters: {
@@ -65,6 +67,7 @@ export interface MarkdownRendererProps {
   readonly className?: string
   readonly as?: keyof React.JSX.IntrinsicElements
   readonly onTaskItemToggle?: (taskIndex: number) => void
+  readonly onImageClick?: (image: { src: string; alt: string }) => void
 }
 
 export function MarkdownRenderer({
@@ -72,6 +75,7 @@ export function MarkdownRenderer({
   className,
   as: Component = "div",
   onTaskItemToggle,
+  onImageClick,
 }: MarkdownRendererProps): React.ReactElement {
   if (typeof children !== "string" || children.trim().length === 0) {
     return React.createElement(Component, { className }, children)
@@ -81,6 +85,7 @@ export function MarkdownRenderer({
     const inlineNodes = parseInline(children)
     const renderOptions: RenderOptions = {
       onTaskItemToggle,
+      onImageClick,
       className,
       counters: { task: 0 },
     }
@@ -94,6 +99,7 @@ export function MarkdownRenderer({
   const blocks = parseBlocks(children)
   const renderOptions: RenderOptions = {
     onTaskItemToggle,
+    onImageClick,
     className,
     counters: { task: 0 },
     inLink: false,
@@ -497,6 +503,29 @@ function parseInline(text: string, options: ParseInlineOptions = {}): InlineNode
       }
     }
 
+    if (char === "!" && text[index + 1] === "[") {
+      const closingBracket = findClosingMarker(text, "]", index + 2)
+      if (
+        closingBracket !== -1 &&
+        closingBracket + 1 < text.length &&
+        text[closingBracket + 1] === "("
+      ) {
+        const closingParen = findClosingMarker(text, ")", closingBracket + 2)
+        if (closingParen !== -1) {
+          flushBuffer()
+          const alt = text.slice(index + 2, closingBracket)
+          const src = text.slice(closingBracket + 2, closingParen)
+          nodes.push({
+            type: "image",
+            alt,
+            src,
+          })
+          index = closingParen + 1
+          continue
+        }
+      }
+    }
+
     if (char === "[") {
       const closingBracket = findClosingMarker(text, "]", index + 1)
       if (
@@ -701,6 +730,29 @@ function renderInlineNodes(
         <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
           {node.value}
         </code>,
+      )
+      return
+    }
+    if (node.type === "image") {
+      const src = sanitizeMarkdownUrl(node.src)
+      if (src === null) {
+        rendered.push(<span key={key}>{node.alt}</span>)
+        return
+      }
+      const altText = node.alt || "Image"
+      rendered.push(
+        // eslint-disable-next-line @next/next/no-img-element -- local uploaded images served dynamically via /api/uploads
+        <img
+          key={key}
+          src={src}
+          alt={altText}
+          data-markdown-image="true"
+          className="block max-w-full rounded-md border border-border/60 my-2 object-contain max-h-80 cursor-zoom-in"
+          onClick={(event) => {
+            event.stopPropagation()
+            options.onImageClick?.({ src, alt: altText })
+          }}
+        />,
       )
       return
     }

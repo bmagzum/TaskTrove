@@ -666,7 +666,7 @@ export function TaskItem({
           checked={task.completed}
           onCheckedChange={() => toggleTask(task.id)}
           priority={task.priority}
-          hasDescription={Boolean(task.description?.trim())}
+          hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
           compact={true}
           data-action="toggle"
         />
@@ -757,7 +757,7 @@ export function TaskItem({
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
-              hasDescription={Boolean(task.description?.trim())}
+              hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
               compact={true}
               data-action="toggle"
             />
@@ -1015,7 +1015,7 @@ export function TaskItem({
               className="mt-[5px]"
               data-action="toggle"
               priority={task.priority}
-              hasDescription={Boolean(task.description?.trim())}
+              hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
             />
             <LinkifiedEditableDiv
               as="h4"
@@ -1181,7 +1181,7 @@ export function TaskItem({
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
               className="mt-[5px]"
-              hasDescription={Boolean(task.description?.trim())}
+              hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
               data-action="toggle"
             />
 
@@ -1496,7 +1496,7 @@ export function TaskItem({
         <TaskCheckbox
           checked={task.completed}
           onCheckedChange={() => handleSubtaskToggle()}
-          hasDescription={Boolean(task.description?.trim())}
+          hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
           className="mt-[5.5px] mr-3"
         />
         <LinkifiedEditableDiv
@@ -1592,7 +1592,7 @@ export function TaskItem({
             checked={task.completed}
             onCheckedChange={() => toggleTask(task.id)}
             className="mt-[5px]"
-            hasDescription={Boolean(task.description?.trim())}
+            hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
             data-action="toggle"
           />
         </div>

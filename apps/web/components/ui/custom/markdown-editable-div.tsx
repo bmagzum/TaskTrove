@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { MarkdownRenderer } from "./markdown-renderer"
 import { EditableDiv } from "./editable-div"
 import { getCaretFromPoint } from "@tasktrove/dom-utils"
+import { extractImageFilesFromDataTransfer, hasFileDrag } from "@/lib/utils/description-images"
 
 export interface MarkdownEditableDivProps {
   as?: "h1" | "h2" | "h3" | "h4" | "p" | "div" | "span"
@@ -22,6 +23,8 @@ export interface MarkdownEditableDivProps {
   onEditingChange?: (isEditing: boolean) => void
   cursorPosition?: "start" | "end"
   markdownEnabled?: boolean
+  onImageClick?: (image: { src: string; alt: string }) => void
+  onImageUpload?: (files: File[], currentDraftText?: string) => void
   style?: React.CSSProperties
   [key: string]: unknown
 }
@@ -45,9 +48,12 @@ export function MarkdownEditableDiv({
   onEditingChange,
   cursorPosition = "start",
   markdownEnabled = true,
+  onImageClick,
+  onImageUpload,
   ...props
 }: MarkdownEditableDivProps) {
   const [isEditing, setIsEditing] = useState(false)
+  const [isDragOver, setIsDragOver] = useState(false)
   const clickPositionRef = useRef<"start" | "end" | number>(cursorPosition)
   const isInlineComponent = Component === "span"
   const displayContainer: keyof JSX.IntrinsicElements =
@@ -65,11 +71,78 @@ export function MarkdownEditableDiv({
     onChange(toggledValue)
   }
 
+  const handlePaste = (event: React.ClipboardEvent<HTMLElement>) => {
+    if (!onImageUpload) return
+    const imageFiles = extractImageFilesFromDataTransfer(event.clipboardData)
+    if (imageFiles.length === 0) return
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    let draftText: string | undefined
+    if (isEditing) {
+      const rawDraft = (event.currentTarget.textContent || "").replace(/\u00A0/g, "\n").trim()
+      draftText = rawDraft === placeholder ? "" : rawDraft
+      // Exit edit mode so EditableDiv's blur cannot overwrite the uploaded image snippet
+      setIsEditing(false)
+      onEditingChange?.(false)
+    }
+    onImageUpload(imageFiles, draftText)
+  }
+
+  const handleDragEnter = (event: React.DragEvent<HTMLElement>) => {
+    if (!onImageUpload || !hasFileDrag(event.dataTransfer)) return
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragOver(true)
+  }
+
+  const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!onImageUpload || !hasFileDrag(event.dataTransfer)) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = "copy"
+    if (!isDragOver) {
+      setIsDragOver(true)
+    }
+  }
+
+  const handleDragLeave = (event: React.DragEvent<HTMLElement>) => {
+    if (!isDragOver) return
+    if (
+      !(event.relatedTarget instanceof Node) ||
+      !event.currentTarget.contains(event.relatedTarget)
+    ) {
+      setIsDragOver(false)
+    }
+  }
+
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
+    if (!onImageUpload) return
+    const imageFiles = extractImageFilesFromDataTransfer(event.dataTransfer)
+    setIsDragOver(false)
+    if (imageFiles.length === 0) return
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    let draftText: string | undefined
+    if (isEditing) {
+      const rawDraft = (event.currentTarget.textContent || "").replace(/\u00A0/g, "\n").trim()
+      draftText = rawDraft === placeholder ? "" : rawDraft
+      setIsEditing(false)
+      onEditingChange?.(false)
+    }
+    onImageUpload(imageFiles, draftText)
+  }
+
   const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     if (
       event.target instanceof HTMLElement &&
       (event.target.dataset.markdownTaskCheckbox === "true" ||
-        event.target.closest('[data-markdown-task-checkbox="true"]'))
+        event.target.closest('[data-markdown-task-checkbox="true"]') ||
+        event.target.dataset.markdownImage === "true" ||
+        event.target.closest('[data-markdown-image="true"]'))
     ) {
       return
     }
@@ -99,12 +172,21 @@ export function MarkdownEditableDiv({
         onChange={onChange}
         onCancel={onCancel}
         placeholder={placeholder}
-        className={cn(className, editingClassName)}
+        className={cn(
+          className,
+          editingClassName,
+          isDragOver && "ring-2 ring-primary/50 bg-primary/5",
+        )}
         multiline={multiline}
         allowEmpty={allowEmpty}
         autoFocus={true}
         onEditingChange={handleEditingChange}
         cursorPosition={clickPositionRef.current}
+        onPaste={onImageUpload ? handlePaste : undefined}
+        onDragEnter={onImageUpload ? handleDragEnter : undefined}
+        onDragOver={onImageUpload ? handleDragOver : undefined}
+        onDragLeave={onImageUpload ? handleDragLeave : undefined}
+        onDrop={onImageUpload ? handleDrop : undefined}
         style={{
           ...(originalStyle || {}),
           maxHeight: "none",
@@ -128,6 +210,8 @@ export function MarkdownEditableDiv({
           "onCancel",
           "autoFocus",
           "markdownEnabled",
+          "onImageClick",
+          "onImageUpload",
         ].includes(key),
     ),
   )
@@ -137,6 +221,7 @@ export function MarkdownEditableDiv({
   const previewClasses = cn(
     "cursor-text hover:bg-accent px-1 py-0.5 transition-colors",
     !value && placeholder && "text-muted-foreground italic",
+    isDragOver && "ring-2 ring-primary/50 bg-primary/5",
     className,
     previewClassName,
   )
@@ -145,10 +230,16 @@ export function MarkdownEditableDiv({
     <DisplayContainer
       className={previewClasses}
       onClick={handleClick}
+      onPaste={onImageUpload ? handlePaste : undefined}
+      onDragEnter={onImageUpload ? handleDragEnter : undefined}
+      onDragOver={onImageUpload ? handleDragOver : undefined}
+      onDragLeave={onImageUpload ? handleDragLeave : undefined}
+      onDrop={onImageUpload ? handleDrop : undefined}
       data-action="edit"
       data-value={value}
       data-placeholder={placeholder}
       data-multiline={multiline}
+      data-drag-over={isDragOver ? "true" : undefined}
       {...displayProps}
     >
       {markdownEnabled ? (
@@ -156,6 +247,7 @@ export function MarkdownEditableDiv({
           as={markdownRoot}
           className={className}
           onTaskItemToggle={handleTaskToggle}
+          onImageClick={onImageClick}
         >
           {displayContent}
         </MarkdownRenderer>

@@ -13,8 +13,11 @@ import {
   Clock,
   Pencil,
   Trash2,
+  ImagePlus,
+  Loader2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
 import { EditableDiv } from "@/components/ui/custom/editable-div"
 import { MarkdownEditableDiv } from "@/components/ui/custom/markdown-editable-div"
@@ -57,6 +60,11 @@ import {
   formatTimeSpan,
   getTaskEstimationProgress,
 } from "@/lib/utils/timer-session-logger"
+import {
+  extractImageFilesFromDataTransfer,
+  hasFileDrag,
+  uploadImageFiles,
+} from "@/lib/utils/description-images"
 import { pomodoroTimerAtom } from "@tasktrove/atoms/ui/pomodoro"
 import { getPriorityTextColor } from "@/lib/color-utils"
 import { DEFAULT_COLOR_PALETTE } from "@tasktrove/constants"
@@ -184,6 +192,10 @@ function TaskPanelContent({
   const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
   const [editingTimeLog, setEditingTimeLog] = useState<TaskTimeLog | null>(null)
   const [liveNow, setLiveNow] = useState(() => Date.now())
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [isNotesDragOver, setIsNotesDragOver] = useState(false)
+  const [previewImage, setPreviewImage] = useState<{ src: string; alt: string } | null>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const isActiveTimerForTask =
     pomodoro.taskId === task.id &&
@@ -223,6 +235,30 @@ function TaskPanelContent({
     void updateTask({ updateRequest: buildDeleteTimeLogRequest(task, entry.id) })
     toast.success("Removed logged time entry")
   }
+
+  const handleUploadNotesImages = useCallback(
+    async (files: File[], currentDraftText?: string) => {
+      if (files.length === 0) return
+
+      setIsUploadingImage(true)
+      try {
+        const uploaded = await uploadImageFiles(files)
+        if (uploaded.length > 0) {
+          const snippets = uploaded.map((item) => item.markdown)
+          const baseText = (currentDraftText ?? task.notes ?? "").trimEnd()
+          const nextNotes = baseText ? `${baseText}\n${snippets.join("\n")}` : snippets.join("\n")
+
+          void updateTask({ updateRequest: { id: task.id, notes: nextNotes } })
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Failed to upload image"
+        toast.error(message)
+      } finally {
+        setIsUploadingImage(false)
+      }
+    },
+    [task.notes, task.id, updateTask],
+  )
 
   // Visual flash when metadata changes
   const getFlashClass = useTaskMetadataFlash(task)
@@ -457,24 +493,140 @@ function TaskPanelContent({
         editingLog={editingTimeLog}
       />
 
-      {/* Description Section */}
-      <div className="space-y-3">
+      {/* Description Section (plain compact text) */}
+      <div className="space-y-2">
         <h3 className="text-sm text-foreground font-bold">
           {t("sidePanel.description.title", "Description")}
         </h3>
-        <MarkdownEditableDiv
+        <EditableDiv
           data-testid="editable-div"
           value={task.description || ""}
           onChange={(value: string) =>
             updateTask({ updateRequest: { id: task.id, description: value } })
           }
-          className="text-sm text-muted-foreground rounded-lg min-h-[60px] transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
+          className="text-sm text-muted-foreground rounded-lg min-h-[44px] px-2.5 py-2 transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
           placeholder={t("sidePanel.description.placeholder", "Add description...")}
+          multiline={true}
+          allowEmpty={true}
+        />
+      </div>
+
+      {/* Notes Section (rich Markdown + inline images) */}
+      <div
+        className={cn(
+          "space-y-2 rounded-lg transition-all",
+          isNotesDragOver && "ring-2 ring-primary/50 bg-primary/5 p-1 -m-1",
+        )}
+        onPaste={(event) => {
+          const imageFiles = extractImageFilesFromDataTransfer(event.clipboardData)
+          if (imageFiles.length === 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          void handleUploadNotesImages(imageFiles)
+        }}
+        onDragEnter={(event) => {
+          if (!hasFileDrag(event.dataTransfer)) return
+          event.preventDefault()
+          event.stopPropagation()
+          setIsNotesDragOver(true)
+        }}
+        onDragOver={(event) => {
+          if (!hasFileDrag(event.dataTransfer)) return
+          event.preventDefault()
+          event.stopPropagation()
+          event.dataTransfer.dropEffect = "copy"
+          if (!isNotesDragOver) setIsNotesDragOver(true)
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          ) {
+            setIsNotesDragOver(false)
+          }
+        }}
+        onDrop={(event) => {
+          setIsNotesDragOver(false)
+          const imageFiles = extractImageFilesFromDataTransfer(event.dataTransfer)
+          if (imageFiles.length === 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          void handleUploadNotesImages(imageFiles)
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm text-foreground font-bold">
+            {t("sidePanel.notes.title", "Notes")}
+          </h3>
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={isUploadingImage}
+            aria-label="Insert image"
+            title="Insert image"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isUploadingImage ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImagePlus className="h-4 w-4" />
+            )}
+          </button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            data-testid="notes-image-input"
+            className="hidden"
+            onChange={(event) => {
+              const selectedFiles = event.target.files ? Array.from(event.target.files) : []
+              if (selectedFiles.length > 0) {
+                void handleUploadNotesImages(selectedFiles)
+              }
+              event.target.value = ""
+            }}
+          />
+        </div>
+        <MarkdownEditableDiv
+          data-testid="notes-editable-div"
+          value={task.notes || ""}
+          onChange={(value: string) => updateTask({ updateRequest: { id: task.id, notes: value } })}
+          onImageUpload={handleUploadNotesImages}
+          onImageClick={setPreviewImage}
+          className="text-sm text-muted-foreground rounded-lg min-h-[72px] px-2.5 py-2 transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
+          placeholder={t("sidePanel.notes.placeholder", "Add notes or drop images...")}
           multiline={true}
           allowEmpty={true}
           markdownEnabled={markdownEnabled}
         />
       </div>
+
+      {/* Full-size Image Lightbox */}
+      <Dialog
+        open={Boolean(previewImage)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewImage(null)
+        }}
+      >
+        <DialogContent className="max-w-4xl p-4">
+          <DialogHeader>
+            <DialogTitle className="truncate text-sm">
+              {previewImage?.alt || "Image preview"}
+            </DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <div className="flex items-center justify-center overflow-auto max-h-[80vh]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- dynamically served user upload */}
+              <img
+                src={previewImage.src}
+                alt={previewImage.alt}
+                className="max-w-full max-h-[75vh] rounded-md object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Task Completion History Section */}
       <TaskCompletionHistory task={task} />
@@ -690,7 +842,7 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
               <TaskCheckbox
                 checked={task.completed}
                 onCheckedChange={() => toggleTask(task.id)}
-                hasDescription={Boolean(task.description?.trim())}
+                hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
                 className="flex-shrink-0"
               />
               <div className="flex-1 flex items-center gap-2 min-w-0 truncate">
@@ -790,7 +942,7 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
-              hasDescription={Boolean(task.description?.trim())}
+              hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
               className="flex-shrink-0"
             />
             <div className="flex-1 flex items-center gap-2 min-w-0 truncate">

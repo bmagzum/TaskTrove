@@ -22,7 +22,17 @@ import {
   Users,
   CopyPlus,
   ScanText,
+  ImagePlus,
+  Loader2,
 } from "lucide-react"
+import { toast } from "@/lib/toast"
+import {
+  extractImageFilesFromDataTransfer,
+  extractMarkdownImages,
+  hasFileDrag,
+  removeMarkdownImage,
+  uploadImageFiles,
+} from "@/lib/utils/description-images"
 import { cn } from "@/lib/utils"
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -557,6 +567,38 @@ export function QuickAddDialog() {
     }
   }
 
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [isNotesDragOver, setIsNotesDragOver] = useState(false)
+  const [previewImage, setPreviewImage] = useState<{ src: string; alt: string } | null>(null)
+  const notesImageInputRef = useRef<HTMLInputElement>(null)
+
+  const handleUploadNotesImages = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return
+
+      setIsUploadingImage(true)
+      try {
+        const uploaded = await uploadImageFiles(files)
+        if (uploaded.length > 0) {
+          const snippets = uploaded.map((item) => item.markdown)
+          const baseText = (newTask.notes ?? "").trimEnd()
+          const nextNotes = baseText ? `${baseText}\n${snippets.join("\n")}` : snippets.join("\n")
+
+          updateNewTask({ updateRequest: { notes: nextNotes } })
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Failed to upload image"
+        toast.error(message)
+      } finally {
+        setIsUploadingImage(false)
+      }
+    },
+    [newTask.notes, updateNewTask],
+  )
+
+  const notesImages = useMemo(() => extractMarkdownImages(newTask.notes ?? ""), [newTask.notes])
+
+  // Handle input changes
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInput(e.target.value)
   }
@@ -731,14 +773,150 @@ export function QuickAddDialog() {
           </div>
         </div>
 
-        {/* Description */}
+        {/* Plain-text Description */}
         <Textarea
           placeholder={t("quickAdd.description.placeholder", "Description")}
           value={newTask.description ?? ""}
           onChange={(e) => updateNewTask({ updateRequest: { description: e.target.value } })}
           className="border-0 shadow-none focus-visible:ring-0 placeholder:text-gray-400 resize-none p-2 bg-muted/30 focus:bg-background"
-          rows={2}
+          rows={1}
         />
+
+        {/* Notes (Markdown + image paste, drag-and-drop, and insert-image button) */}
+        <div
+          className={cn(
+            "relative rounded-md transition-all",
+            isNotesDragOver && "ring-2 ring-primary/50 bg-primary/5",
+          )}
+          onPaste={(event) => {
+            const imageFiles = extractImageFilesFromDataTransfer(event.clipboardData)
+            if (imageFiles.length === 0) return
+            event.preventDefault()
+            event.stopPropagation()
+            void handleUploadNotesImages(imageFiles)
+          }}
+          onDragEnter={(event) => {
+            if (!hasFileDrag(event.dataTransfer)) return
+            event.preventDefault()
+            event.stopPropagation()
+            setIsNotesDragOver(true)
+          }}
+          onDragOver={(event) => {
+            if (!hasFileDrag(event.dataTransfer)) return
+            event.preventDefault()
+            event.stopPropagation()
+            event.dataTransfer.dropEffect = "copy"
+            if (!isNotesDragOver) setIsNotesDragOver(true)
+          }}
+          onDragLeave={(event) => {
+            if (
+              !(event.relatedTarget instanceof Node) ||
+              !event.currentTarget.contains(event.relatedTarget)
+            ) {
+              setIsNotesDragOver(false)
+            }
+          }}
+          onDrop={(event) => {
+            setIsNotesDragOver(false)
+            const imageFiles = extractImageFilesFromDataTransfer(event.dataTransfer)
+            if (imageFiles.length === 0) return
+            event.preventDefault()
+            event.stopPropagation()
+            void handleUploadNotesImages(imageFiles)
+          }}
+        >
+          <Textarea
+            placeholder={t("quickAdd.notes.placeholder", "Notes (Markdown & images)...")}
+            value={newTask.notes ?? ""}
+            onChange={(e) => updateNewTask({ updateRequest: { notes: e.target.value } })}
+            className="border-0 shadow-none focus-visible:ring-0 placeholder:text-gray-400 resize-none p-2 pr-9 bg-muted/30 focus:bg-background"
+            rows={2}
+          />
+          <button
+            type="button"
+            onClick={() => notesImageInputRef.current?.click()}
+            disabled={isUploadingImage}
+            aria-label="Insert image"
+            title="Insert image"
+            className="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isUploadingImage ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImagePlus className="h-4 w-4" />
+            )}
+          </button>
+          <input
+            ref={notesImageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            data-testid="quick-add-image-input"
+            className="hidden"
+            onChange={(event) => {
+              const selectedFiles = event.target.files ? Array.from(event.target.files) : []
+              if (selectedFiles.length > 0) {
+                void handleUploadNotesImages(selectedFiles)
+              }
+              event.target.value = ""
+            }}
+          />
+
+          {notesImages.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              {notesImages.map((img, idx) => (
+                <div key={`${img.url}-${idx}`} className="relative group/thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- dynamically served user upload */}
+                  <img
+                    src={img.url}
+                    alt={img.alt}
+                    onClick={() => setPreviewImage({ src: img.url, alt: img.alt })}
+                    className="h-14 w-14 rounded-md border border-border object-cover cursor-zoom-in"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    title="Remove image"
+                    onClick={() =>
+                      updateNewTask({
+                        updateRequest: {
+                          notes: removeMarkdownImage(newTask.notes ?? "", img.raw),
+                        },
+                      })
+                    }
+                    className="absolute -right-1.5 -top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-background border border-border text-muted-foreground hover:text-foreground shadow-sm cursor-pointer"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Image Preview Lightbox */}
+        <Dialog
+          open={Boolean(previewImage)}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setPreviewImage(null)
+          }}
+        >
+          <DialogContentWithoutOverlay className="max-w-3xl p-4">
+            <DialogTitle className="truncate text-sm">
+              {previewImage?.alt || "Image preview"}
+            </DialogTitle>
+            {previewImage && (
+              <div className="flex items-center justify-center overflow-auto max-h-[75vh] pt-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- dynamically served user upload */}
+                <img
+                  src={previewImage.src}
+                  alt={previewImage.alt}
+                  className="max-w-full max-h-[70vh] rounded-md object-contain"
+                />
+              </div>
+            )}
+          </DialogContentWithoutOverlay>
+        </Dialog>
       </div>
 
       {/* Quick Actions Bar */}

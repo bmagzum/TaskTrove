@@ -275,4 +275,79 @@ describe("SidePanel Integration", () => {
     expect(checkbox).not.toHaveClass("rounded-full")
     expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeNull()
   })
+
+  it("saves plain description and rich notes independently and clears notes cleanly", async () => {
+    const onPersistDescription = vi.fn()
+    const onPersistNotes = vi.fn()
+
+    function SidePanelDescriptionAndNotesHarness() {
+      const [description, setDescription] = React.useState("Short summary")
+      const [notes, setNotes] = React.useState("Detailed **markdown** note")
+      const hasDescriptionOrNotes = Boolean(description.trim() || notes.trim())
+
+      return (
+        <div>
+          <TaskCheckbox
+            checked={false}
+            hasDescription={hasDescriptionOrNotes}
+            aria-label="Task completion"
+          />
+          <MarkdownEditableDiv
+            data-testid="sidepanel-plain-description"
+            value={description}
+            onChange={(value: string) => {
+              setDescription(value)
+              onPersistDescription(value)
+            }}
+            placeholder="Add description..."
+            multiline={true}
+            allowEmpty={true}
+            markdownEnabled={false}
+          />
+          <MarkdownEditableDiv
+            data-testid="sidepanel-rich-notes"
+            value={notes}
+            onChange={(value: string) => {
+              setNotes(value)
+              onPersistNotes(value)
+            }}
+            placeholder="Add notes..."
+            multiline={true}
+            allowEmpty={true}
+            markdownEnabled={true}
+          />
+        </div>
+      )
+    }
+
+    render(<SidePanelDescriptionAndNotesHarness />)
+
+    const checkbox = screen.getByRole("checkbox", { name: "Task completion" })
+    expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeInTheDocument()
+
+    // Clear notes -> description still exists, so glyph stays
+    const notesEditor = screen.getByTestId("sidepanel-rich-notes")
+    fireEvent.click(notesEditor)
+    const editableNotes = screen.getByTestId("sidepanel-rich-notes")
+    editableNotes.textContent = ""
+    fireEvent.blur(editableNotes)
+
+    await waitFor(() => {
+      expect(onPersistNotes).toHaveBeenCalledWith("")
+    })
+    expect(onPersistDescription).not.toHaveBeenCalled()
+    expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeInTheDocument()
+
+    // Clear description too -> now both are empty, so glyph disappears
+    const descEditor = screen.getByTestId("sidepanel-plain-description")
+    fireEvent.click(descEditor)
+    const editableDesc = screen.getByTestId("sidepanel-plain-description")
+    editableDesc.textContent = ""
+    fireEvent.blur(editableDesc)
+
+    await waitFor(() => {
+      expect(onPersistDescription).toHaveBeenCalledWith("")
+    })
+    expect(checkbox.querySelector('[data-slot="task-checkbox-note-glyph"]')).toBeNull()
+  })
 })

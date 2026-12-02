@@ -206,7 +206,7 @@ export function SearchDialog() {
                     >
                       <TaskCheckbox
                         checked={task.completed}
-                        hasDescription={Boolean(task.description?.trim())}
+                        hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
                         className="mt-[4.5px] pointer-events-none"
                       />
                       <div className="flex-1 min-w-0">

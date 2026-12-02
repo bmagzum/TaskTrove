@@ -228,6 +228,8 @@ export const TaskSchema = z.object({
   title: z.string(),
   /** Optional task description */
   description: z.string().optional(),
+  /** Optional rich Markdown notes (supports inline images) */
+  notes: z.string().optional(),
   /** Whether the task is completed */
   completed: z.boolean(),
   /** Whether the task is archived */

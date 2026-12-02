@@ -242,7 +242,13 @@ vi.mock("@/components/ui/checkbox", () => ({
 }))
 
 vi.mock("@/components/ui/custom/task-checkbox", () => ({
-  TaskCheckbox: ({ checked, onCheckedChange, className, ...props }: MockCheckboxProps) => (
+  TaskCheckbox: ({
+    checked,
+    onCheckedChange,
+    className,
+    hasDescription,
+    ...props
+  }: MockCheckboxProps & { hasDescription?: boolean }) => (
     <input
       type="checkbox"
       checked={checked}
@@ -251,6 +257,7 @@ vi.mock("@/components/ui/custom/task-checkbox", () => ({
       className={className}
       data-testid="checkbox"
       data-action={props["data-action"]}
+      data-has-description={String(Boolean(hasDescription))}
       {...props}
     />
   ),
@@ -4287,6 +4294,31 @@ describe("TaskItem", () => {
           value: originalInnerWidth,
         })
       }
+    })
+  })
+
+  describe("Task notes separation from main task row", () => {
+    it("does not render notes markdown images on the main task row and still shows the note glyph on the checkbox when notes are set", () => {
+      const taskWithNotesOnly: Task = {
+        ...mockTask,
+        description: "",
+        notes: "Rich details\n![mockup](/api/uploads/mock.png)",
+      }
+      registerTask(taskWithNotesOnly)
+
+      render(
+        <Provider>
+          <TaskItem taskId={taskWithNotesOnly.id} />
+        </Provider>,
+      )
+
+      // Notes images must never flood the main task list row
+      expect(screen.queryByRole("img")).toBeNull()
+      expect(screen.queryByText(/Rich details/)).toBeNull()
+
+      // Checkbox still receives hasDescription=true because task.notes is non-empty
+      const checkbox = screen.getByRole("checkbox")
+      expect(checkbox).toHaveAttribute("data-has-description", "true")
     })
   })
 })

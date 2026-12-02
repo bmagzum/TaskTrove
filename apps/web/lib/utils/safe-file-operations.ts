@@ -8,6 +8,7 @@ import { DataFile, DataFileSchema, UserFile, UserFileSchema } from "@tasktrove/t
 import { DataFileSerializationSchema } from "@tasktrove/types/data-file"
 import { DEFAULT_DATA_FILE_PATH, DEFAULT_DATA_DIR, DEFAULT_AVATAR_DIR } from "@tasktrove/constants"
 import tutorialData from "@/lib/constants/tutorial-data.json"
+import { migrateTaskDescriptionImagesToNotes } from "@/lib/utils/migrate-task-notes"
 
 // Create a mutex instance to synchronize all file read/write operations
 const fileOperationsMutex = new Mutex()
@@ -30,6 +31,20 @@ export async function safeReadDataFile({
   })
 
   if (existing !== undefined) {
+    const { tasks: migratedTasks, migratedCount } = migrateTaskDescriptionImagesToNotes(
+      existing.tasks,
+    )
+    if (migratedCount > 0) {
+      const migratedData: DataFile = {
+        ...existing,
+        tasks: migratedTasks,
+      }
+      if (process.env.NODE_ENV !== "test") {
+        await safeWriteDataFile({ filePath, data: migratedData })
+        log.info(`Migrated ${migratedCount} task(s) with description images into notes`)
+      }
+      return migratedData
+    }
     return existing
   }
 
