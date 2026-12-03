@@ -61,10 +61,10 @@ describe("Effective Due Date", () => {
       });
 
       const result = getEffectiveDueDate(task);
-      expect(result).toEqual(new Date("2024-01-16T00:00:00Z")); // Next occurrence after today
+      expect(result).toEqual(new Date("2024-01-15T00:00:00Z")); // Rolled forward to today
     });
 
-    it("should return next day for auto-rollover tasks when date is today", () => {
+    it("should return today for auto-rollover tasks when date is today", () => {
       const task = createTestTask({
         dueDate: new Date("2024-01-15T00:00:00Z"), // Today
         recurring: "RRULE:FREQ=DAILY;INTERVAL=1",
@@ -72,7 +72,7 @@ describe("Effective Due Date", () => {
       });
 
       const result = getEffectiveDueDate(task);
-      expect(result).toEqual(new Date("2024-01-16T00:00:00Z")); // Next day
+      expect(result).toEqual(new Date("2024-01-15T00:00:00Z")); // Keeps today
     });
 
     it("should return original date for auto-rollover tasks when date is future", () => {
@@ -127,7 +127,7 @@ describe("Effective Due Date", () => {
       });
 
       const result = getEffectiveDueDate(task);
-      expect(result).toEqual(new Date("2024-01-16T00:00:00Z")); // Next day after rolling forward
+      expect(result).toEqual(new Date("2024-01-15T00:00:00Z")); // Today after rolling forward
     });
   });
 
@@ -140,7 +140,7 @@ describe("Effective Due Date", () => {
       });
 
       const effectiveDueDate = getEffectiveDueDate(task);
-      expect(effectiveDueDate).toEqual(new Date("2024-01-16T00:00:00Z")); // Next occurrence
+      expect(effectiveDueDate).toEqual(new Date("2024-01-15T00:00:00Z")); // Rolled forward to today
 
       // Simulate completion: completed task should use virtual due date
       const completedTask: Task = {
@@ -150,7 +150,7 @@ describe("Effective Due Date", () => {
         dueDate: effectiveDueDate || undefined, // ← This is what we're testing
       };
 
-      expect(completedTask.dueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
+      expect(completedTask.dueDate).toEqual(new Date("2024-01-15T00:00:00Z"));
       expect(completedTask.completed).toBe(true);
       expect(completedTask.completedAt).toBeDefined();
     });
@@ -183,7 +183,7 @@ describe("Effective Due Date", () => {
       });
 
       const effectiveDueDate = getEffectiveDueDate(task);
-      expect(effectiveDueDate).toEqual(new Date("2024-01-16T00:00:00Z")); // Gets next day
+      expect(effectiveDueDate).toEqual(new Date("2024-01-15T00:00:00Z")); // Keeps today
 
       const completedTask: Task = {
         ...task,
@@ -192,7 +192,7 @@ describe("Effective Due Date", () => {
         dueDate: effectiveDueDate || undefined,
       };
 
-      expect(completedTask.dueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
+      expect(completedTask.dueDate).toEqual(new Date("2024-01-15T00:00:00Z"));
     });
 
     it("should handle auto-rollover task with future virtual due date", () => {
@@ -227,7 +227,7 @@ describe("Effective Due Date", () => {
 
       // User sees virtual due date
       const effectiveDueDate = getEffectiveDueDate(originalTask);
-      expect(effectiveDueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
+      expect(effectiveDueDate).toEqual(new Date("2024-01-15T00:00:00Z"));
 
       // User completes the task
       const completedTask = {
@@ -245,7 +245,7 @@ describe("Effective Due Date", () => {
       }
 
       // The completed task should use the virtual due date
-      expect(completedTask.dueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
+      expect(completedTask.dueDate).toEqual(new Date("2024-01-15T00:00:00Z"));
       expect(completedTask.completed).toBe(true);
     });
 
@@ -296,7 +296,7 @@ describe("Effective Due Date", () => {
   describe("Next Instance Calculation", () => {
     it("should calculate next instance from virtual due date", () => {
       // Simulate the completion scenario:
-      // Original task due Jan 10, today is Jan 15, virtual due date is Jan 16
+      // Original task due Jan 10, today is Jan 15, virtual due date is Jan 15
       const originalTask = createTestTask({
         dueDate: new Date("2024-01-10T00:00:00Z"),
         recurring: "RRULE:FREQ=DAILY;INTERVAL=1",
@@ -304,7 +304,7 @@ describe("Effective Due Date", () => {
       });
 
       const effectiveDueDate = getEffectiveDueDate(originalTask);
-      expect(effectiveDueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
+      expect(effectiveDueDate).toEqual(new Date("2024-01-15T00:00:00Z"));
 
       // Complete task using virtual due date
       const completedTask: Task = {
@@ -314,9 +314,9 @@ describe("Effective Due Date", () => {
         dueDate: effectiveDueDate || undefined, // Using virtual due date!
       };
 
-      // Next instance should be calculated from virtual due date (Jan 16) + 1 day = Jan 17
+      // Next instance should be calculated from virtual due date (Jan 15) + 1 day = Jan 16
       const expectedNextDueDate = addDays(effectiveDueDate || new Date(), 1);
-      expect(expectedNextDueDate).toEqual(new Date("2024-01-17T00:00:00Z"));
+      expect(expectedNextDueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
 
       // In real implementation, the next instance would be:
       const nextInstance: Partial<Task> = {
@@ -327,7 +327,7 @@ describe("Effective Due Date", () => {
         dueDate: expectedNextDueDate,
       };
 
-      expect(nextInstance.dueDate).toEqual(new Date("2024-01-17T00:00:00Z"));
+      expect(nextInstance.dueDate).toEqual(new Date("2024-01-16T00:00:00Z"));
     });
   });
 });
