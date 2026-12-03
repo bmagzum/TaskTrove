@@ -381,7 +381,7 @@ export function ensureListViewReady(
       : viewState.collapsedSections;
 
   const updates: Partial<ReturnType<typeof getViewStateOrDefault>> = {};
-  if (viewState.viewMode !== "list") {
+  if (viewState.viewMode !== "list" && viewState.viewMode !== "kanban") {
     updates.viewMode = "list";
   }
   if (nextCollapsed !== viewState.collapsedSections) {

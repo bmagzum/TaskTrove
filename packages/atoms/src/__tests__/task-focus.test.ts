@@ -1,7 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { includeFocusedTask, type TaskFocusVisibility } from "../ui/task-focus";
+import { createStore } from "jotai";
+import {
+  ensureListViewReady,
+  includeFocusedTask,
+  type TaskFocusVisibility,
+} from "../ui/task-focus";
 import type { Task } from "@tasktrove/types/core";
-import { createTaskId } from "@tasktrove/types/id";
+import {
+  createGroupId,
+  createProjectId,
+  createTaskId,
+} from "@tasktrove/types/id";
+import { updateViewStateAtom, viewStatesAtom } from "../ui/views";
 
 function makeTask(id: string, overrides: Partial<Task> = {}): Task {
   const taskId = createTaskId(id);
@@ -70,5 +80,48 @@ describe("includeFocusedTask", () => {
       "today",
     );
     expect(result).toEqual(list);
+  });
+});
+
+describe("ensureListViewReady", () => {
+  it("preserves kanban viewMode when focusing a task in a kanban project", () => {
+    const store = createStore();
+    const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174100");
+    const sectionId = createGroupId("123e4567-e89b-12d3-a456-426614174200");
+
+    store.set(updateViewStateAtom, {
+      viewId: projectId,
+      updates: { viewMode: "kanban", collapsedSections: [sectionId] },
+    });
+
+    ensureListViewReady(
+      projectId,
+      sectionId,
+      store.get.bind(store),
+      store.set.bind(store),
+    );
+
+    const viewState = store.get(viewStatesAtom)[projectId];
+    expect(viewState?.viewMode).toBe("kanban");
+    expect(viewState?.collapsedSections).toEqual([]);
+  });
+
+  it("switches non-board viewModes (e.g. calendar) to list when focusing a task", () => {
+    const store = createStore();
+    const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174101");
+
+    store.set(updateViewStateAtom, {
+      viewId: projectId,
+      updates: { viewMode: "calendar" },
+    });
+
+    ensureListViewReady(
+      projectId,
+      undefined,
+      store.get.bind(store),
+      store.set.bind(store),
+    );
+
+    expect(store.get(viewStatesAtom)[projectId]?.viewMode).toBe("list");
   });
 });
