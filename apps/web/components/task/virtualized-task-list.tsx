@@ -65,6 +65,8 @@ export interface VirtualizedTaskListProps {
  * />
  * ```
  */
+const KANBAN_VIRTUALIZATION_THRESHOLD = 100
+
 export function VirtualizedTaskList({
   tasks,
   variant,
@@ -115,12 +117,18 @@ export function VirtualizedTaskList({
   // Get tasks in sorted order for virtualization
   const sortedTasks = sortedTaskIds.map((id) => tasks.find((t) => t.id === id)).filter(Boolean)
 
+  // Native DOM scrolling for Kanban columns up to threshold eliminates blank flashes on fast scroll
+  const shouldVirtualize =
+    !isTest && !(variant === "kanban" && sortedTasks.length <= KANBAN_VIRTUALIZATION_THRESHOLD)
+  const effectiveOverscan = variant === "kanban" ? Math.max(overscan, 15) : overscan
+  const estimatedItemSize = variant === "kanban" ? (compactTitleEditable ? 76 : 112) : 50
+
   const virtualizer = useVirtualizer({
-    count: sortedTasks.length,
+    count: shouldVirtualize ? sortedTasks.length : 0,
     getScrollElement,
     getItemKey: (index) => sortedTasks[index]?.id ?? index,
-    estimateSize: () => 50,
-    overscan,
+    estimateSize: () => estimatedItemSize,
+    overscan: effectiveOverscan,
   })
 
   // Scroll to task when requested
@@ -142,9 +150,9 @@ export function VirtualizedTaskList({
     return
   }, [scrollToTaskId, sortedTasks, virtualizer])
 
-  // In test environment, render all items to make them available for queries
-  const itemsToRender = isTest
-    ? sortedTasks.map((task, index) => ({ task, index, start: index * 50 }))
+  // In test environment or non-virtualized Kanban columns, render all items natively
+  const itemsToRender = !shouldVirtualize
+    ? sortedTasks.map((task, index) => ({ task, index, start: index * estimatedItemSize }))
     : virtualizer
         .getVirtualItems()
         .map((vi) => ({ task: sortedTasks[vi.index], index: vi.index, start: vi.start }))
@@ -197,12 +205,12 @@ export function VirtualizedTaskList({
       />
       <div
         style={{
-          height: isTest ? "auto" : `${virtualizer.getTotalSize()}px`,
+          height: !shouldVirtualize ? "auto" : `${virtualizer.getTotalSize()}px`,
           width: "100%",
           position: "relative",
         }}
       >
-        {isTest ? (
+        {!shouldVirtualize ? (
           // In test mode, skip AnimatePresence to avoid duplicate elements during transitions
           itemsToRender.map(({ task, index }) => {
             if (!task) return null

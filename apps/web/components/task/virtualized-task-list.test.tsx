@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen } from "@/test-utils"
 import { VirtualizedTaskList } from "./virtualized-task-list"
 import type { Task } from "@tasktrove/types/core"
+import { createTaskId } from "@tasktrove/types/id"
 import { TEST_TASK_ID_1, TEST_TASK_ID_2, TEST_TASK_ID_3 } from "@tasktrove/types/test-constants"
 
 // Create mock function that persists across renders
@@ -300,5 +301,27 @@ describe("VirtualizedTaskList", () => {
 
     // The key benefit: unstable keys force remeasurement so translateY values
     // are recalculated based on the actual heights of tasks in their new positions
+  })
+
+  it("renders all Kanban cards without virtualizer blanking for columns under the virtualization threshold in production", () => {
+    const baseTask = mockTasks[0]
+    if (!baseTask) throw new Error("Missing mockTask")
+
+    vi.stubEnv("NODE_ENV", "production")
+    try {
+      const kanbanTasks: Task[] = Array.from({ length: 30 }, (_, index) => ({
+        ...baseTask,
+        id: createTaskId(`12345678-1234-4234-8234-1234567890${String(index).padStart(2, "0")}`),
+        title: `Kanban Card ${index}`,
+      }))
+      const kanbanIds = kanbanTasks.map((t) => t.id)
+
+      render(<VirtualizedTaskList tasks={kanbanTasks} variant="kanban" sortedTaskIds={kanbanIds} />)
+
+      const renderedCards = screen.getAllByTestId(/^task-item-/)
+      expect(renderedCards).toHaveLength(30)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
