@@ -1545,7 +1545,8 @@ export function CalendarView({
     for (const task of tasks) {
       byId.set(task.id, task)
     }
-    for (const task of allTasks) {
+    const safeAllTasks = Array.isArray(allTasks) ? allTasks : []
+    for (const task of safeAllTasks) {
       if (byId.has(task.id)) continue
       if (task.archived) continue
       if (!task.timeLogs || task.timeLogs.length === 0) continue

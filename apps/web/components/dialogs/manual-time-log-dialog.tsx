@@ -185,6 +185,7 @@ export function ManualTimeLogDialog({
   editingLog = null,
 }: ManualTimeLogDialogProps) {
   const allTasks = useAtomValue(tasksAtom)
+  const safeAllTasks = useMemo(() => (Array.isArray(allTasks) ? allTasks : []), [allTasks])
   const settings = useAtomValue(settingsAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   const updateTask = useSetAtom(updateTaskAtom)
@@ -193,8 +194,8 @@ export function ManualTimeLogDialog({
   const isEditing = Boolean(editingLog)
 
   const selectableTasks = useMemo(
-    () => allTasks.filter((t) => !t.archived && (!t.completed || t.id === defaultTaskId)),
-    [allTasks, defaultTaskId],
+    () => safeAllTasks.filter((t) => !t.archived && (!t.completed || t.id === defaultTaskId)),
+    [safeAllTasks, defaultTaskId],
   )
 
   const [selectedTaskId, setSelectedTaskId] = useState<string>("")
