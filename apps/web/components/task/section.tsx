@@ -337,7 +337,8 @@ export const Section = React.memo(function Section({
     <div
       className={cn(
         "py-2",
-        variant === "kanban" && "flex flex-col flex-1 min-h-0 overflow-y-auto py-0",
+        variant === "kanban" &&
+          "flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-0",
       )}
     >
       {tasks.length === 0 ? (

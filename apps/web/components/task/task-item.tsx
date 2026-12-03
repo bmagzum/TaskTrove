@@ -1183,7 +1183,7 @@ export const TaskItem = React.memo(function TaskItem({
         onMouseEnter={handleTaskMouseEnter}
         onMouseLeave={handleTaskMouseLeave}
         className={cn(
-          "group/task",
+          "group/task min-w-0 max-w-full overflow-hidden",
           compactTitleEditable && "p-2.5",
           shouldShowHoverHighlight && "bg-accent/50",
           className,
@@ -1268,7 +1268,7 @@ export const TaskItem = React.memo(function TaskItem({
               }}
               placeholder={t("placeholders.addDescription", "Add description...")}
               className={cn(
-                "text-xs hover:bg-accent min-w-48 max-w-sm",
+                "text-xs hover:bg-accent w-full min-w-0 max-w-sm",
                 task.description
                   ? "text-muted-foreground"
                   : !isDescriptionEditing
@@ -1290,7 +1290,7 @@ export const TaskItem = React.memo(function TaskItem({
         )}
 
         {/* Bottom row with labels on left and metadata on right */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           {/* Left side - Schedule, priority, labels and assignees */}
           <div
             className={cn(
@@ -1369,7 +1369,7 @@ export const TaskItem = React.memo(function TaskItem({
           </div>
 
           {/* Right side - Labels, project, and assignees */}
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground min-w-0">
             {taskLabels.length > 0 ? (
               <>
                 {taskLabels.slice(0, 1).map((label) => (

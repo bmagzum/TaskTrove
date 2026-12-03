@@ -44,14 +44,14 @@ export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBo
                 sectionId={section.id}
                 projectId={project.id}
                 droppableId={`kanban-${project.id}-section-${index}`}
-                wrapperClassName="w-full sm:w-[256px] sm:shrink-0 h-full flex flex-col rounded-lg border bg-muted dark:bg-background min-h-0 overflow-hidden [contain:layout_style]"
+                wrapperClassName="w-full sm:w-[272px] sm:shrink-0 h-full flex flex-col rounded-lg border bg-muted dark:bg-background min-h-0 overflow-hidden [contain:layout_style]"
               />
             ))}
             {canAddSection && project && (
               <button
                 type="button"
                 onClick={() => openSectionDialog({ projectId: project.id })}
-                className="w-full sm:w-[256px] sm:shrink-0 h-11 sm:h-12 flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/40 hover:bg-muted/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="w-full sm:w-[220px] sm:shrink-0 h-11 sm:h-12 flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/40 hover:bg-muted/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t("actions.addSection", "Add Section")}</span>

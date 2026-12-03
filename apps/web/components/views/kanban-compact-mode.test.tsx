@@ -192,4 +192,70 @@ describe("Kanban compact mode", () => {
     })
     expect(getByText("Important task details")).toBeInTheDocument()
   })
+
+  it("constrains Kanban card and metadata row width with min-w-0 and wrapping so vertical scrollbars do not clip the right edge", () => {
+    const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174011")
+    const sectionId = createGroupId("123e4567-e89b-12d3-a456-426614174021")
+    const taskId = createTaskId("123e4567-e89b-12d3-a456-426614174002")
+
+    const project: Project = {
+      id: projectId,
+      name: "Work",
+      color: "#000000",
+      sections: [
+        {
+          id: sectionId,
+          type: "section",
+          name: "Backlog",
+          color: "#000000",
+          items: [taskId],
+        },
+      ],
+    }
+
+    const task: Task = {
+      id: taskId,
+      title: "Card with rich metadata",
+      description: "Detailed description",
+      completed: false,
+      priority: 2,
+      projectId,
+      labels: [],
+      subtasks: [],
+      comments: [],
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      recurringMode: "dueDate",
+    }
+
+    const store = createStore()
+    store.set(projectsAtom, [project])
+    store.set(tasksAtom, [task])
+    store.set(setViewOptionsAtom, { viewMode: "kanban", compactView: false })
+
+    const { container } = render(
+      <Provider store={store}>
+        <KanbanBoard project={project} />
+      </Provider>,
+    )
+
+    const card = container.querySelector(`[data-task-id="${taskId}"]`)
+    expect(card).not.toBeNull()
+    const cardCls = card?.getAttribute("class") ?? ""
+    expect(cardCls).toContain("min-w-0")
+    expect(cardCls).toContain("overflow-hidden")
+
+    const descriptionEl = card?.querySelector("p")
+    expect(descriptionEl).not.toBeNull()
+    expect(descriptionEl?.getAttribute("class") ?? "").not.toContain("min-w-48")
+
+    const bottomRow = card?.lastElementChild
+    expect(bottomRow).not.toBeNull()
+    const bottomRowCls = bottomRow?.getAttribute("class") ?? ""
+    expect(bottomRowCls).toContain("flex-wrap")
+    expect(bottomRowCls).toContain("min-w-0")
+
+    const rightMetadata = bottomRow?.lastElementChild
+    expect(rightMetadata).not.toBeNull()
+    expect(rightMetadata?.getAttribute("class") ?? "").not.toContain("flex-shrink-0")
+  })
 })

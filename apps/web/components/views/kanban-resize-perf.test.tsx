@@ -188,7 +188,7 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(containedColumn).not.toBeNull()
   })
 
-  it("uses fixed 256px column width without stretching and stretches column body to full vertical height", () => {
+  it("uses fixed 272px column width without stretching and prevents horizontal overflow in column body", () => {
     const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174012")
     const sectionA = createGroupId("123e4567-e89b-12d3-a456-426614174022")
     const sectionB = createGroupId("123e4567-e89b-12d3-a456-426614174023")
@@ -217,7 +217,7 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(columns).toHaveLength(2)
     for (const column of columns) {
       const cls = column.getAttribute("class") ?? ""
-      expect(cls).toContain("sm:w-[256px]")
+      expect(cls).toContain("sm:w-[272px]")
       expect(cls).toContain("sm:shrink-0")
       expect(cls).not.toContain("sm:flex-1")
       expect(cls).toContain("h-full")
@@ -230,6 +230,7 @@ describe("Kanban resize, containment, and memoization performance", () => {
       expect(bodyCls).toContain("flex-1")
       expect(bodyCls).toContain("min-h-0")
       expect(bodyCls).toContain("flex-col")
+      expect(bodyCls).toContain("overflow-x-hidden")
     }
 
     // Row wrapper must not force sm:min-w-full / stretching
@@ -258,7 +259,7 @@ describe("Kanban resize, containment, and memoization performance", () => {
 
     const addSectionBtn = screen.getByRole("button", { name: /add section/i })
     expect(addSectionBtn).toBeInTheDocument()
-    expect(addSectionBtn.className).toContain("sm:w-[256px]")
+    expect(addSectionBtn.className).toContain("sm:w-[220px]")
     expect(addSectionBtn.className).toContain("sm:shrink-0")
 
     fireEvent.click(addSectionBtn)
