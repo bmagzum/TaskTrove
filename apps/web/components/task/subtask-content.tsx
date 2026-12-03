@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useRef, useEffect, useMemo } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { atom, useAtomValue, useSetAtom } from "jotai"
 import { v4 as uuidv4 } from "uuid"
 import { TaskItem } from "./task-item"
 import { DraggableTaskElement } from "./draggable-task-element"
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { formatTime } from "@/lib/utils/time-estimation"
 import { extractDropPayload, reorderItems, createScrollToBottom } from "@tasktrove/dom-utils"
 import { updateTaskAtom } from "@tasktrove/atoms/core/tasks"
-import { tasksAtom } from "@tasktrove/atoms/data/base/atoms"
+import { taskByIdAtom } from "@tasktrove/atoms/ui/selection"
 import { quickAddTaskAtom, updateQuickAddTaskAtom } from "@tasktrove/atoms/ui/dialogs"
 import { useTranslation } from "@tasktrove/i18n"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -33,6 +33,8 @@ interface SubtaskContentProps {
   scrollToBottomKey?: number // When this changes, triggers scroll to bottom
 }
 
+const EMPTY_TASK_ATOM = atom<Task | undefined>(undefined)
+
 export function SubtaskContent({
   taskId,
   task: legacyTask,
@@ -45,18 +47,20 @@ export function SubtaskContent({
   // Translation setup
   const { t } = useTranslation("task")
 
-  const allTasks = useAtomValue(tasksAtom)
+  const isNewTask = !taskId && !legacyTask
+  const taskFromStore = useAtomValue(
+    taskId && !legacyTask ? taskByIdAtom(createTaskId(taskId)) : EMPTY_TASK_ATOM,
+  )
   const updateTask = useSetAtom(updateTaskAtom)
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
   const newTask = useAtomValue(quickAddTaskAtom)
-  const isNewTask = !taskId && !legacyTask
   const isMobile = useIsMobile()
 
-  // Get the task data - either from quick-add atom, legacy prop, or find by ID
+  // Get the task data - either from quick-add atom, legacy prop, or scoped selector by ID
   const task: Task | CreateTaskRequest | undefined = (() => {
     if (legacyTask) return legacyTask // Legacy prop support
     if (isNewTask) return newTask // Quick-add mode
-    return allTasks.find((t: Task) => t.id === taskId) // Existing task mode
+    return taskFromStore // Existing task mode
   })()
 
   const [newSubtaskTitle, setNewSubtaskTitle] = useState("")

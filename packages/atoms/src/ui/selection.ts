@@ -63,10 +63,18 @@ export const selectedTaskAtom = atom<Task | null>((get) => {
   const selectedId = get(selectedTaskIdAtom);
   if (!selectedId) return null;
 
-  const tasks = get(tasksAtom);
-  return tasks.find((task: Task) => task.id === selectedId) || null;
+  return get(taskByIdAtom(selectedId)) ?? null;
 });
 selectedTaskAtom.debugLabel = "selectedTaskAtom";
+
+/**
+ * Boolean selector for whether a valid task is currently selected.
+ * Prevents layout wrappers from re-rendering when the selected task's fields change.
+ */
+export const hasSelectedTaskAtom = atom<boolean>(
+  (get) => get(selectedTaskAtom) !== null,
+);
+hasSelectedTaskAtom.debugLabel = "hasSelectedTaskAtom";
 
 /**
  * Per-task derived selector atom (scoped so editing task A does not notify task B).

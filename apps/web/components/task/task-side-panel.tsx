@@ -442,7 +442,7 @@ const TaskPanelContent = React.memo(function TaskPanelContent({
               <button
                 type="button"
                 className={cn(
-                  "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left",
+                  "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-colors duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left",
                   getFlashClass("assignees"),
                 )}
               >
@@ -463,7 +463,7 @@ const TaskPanelContent = React.memo(function TaskPanelContent({
           <PriorityPopover task={task}>
             <div
               className={cn(
-                "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50",
+                "flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-accent/50 transition-colors duration-200 bg-muted/30 border border-transparent hover:border-border/50",
                 task.priority < 4 ? getPriorityTextColor(task.priority) : "text-muted-foreground",
                 getFlashClass("priority"),
               )}
@@ -518,7 +518,7 @@ const TaskPanelContent = React.memo(function TaskPanelContent({
             <button
               type="button"
               onClick={handleOpenNewTimeLog}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer hover:bg-accent/50 transition-all duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left"
+              className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer hover:bg-accent/50 transition-colors duration-200 bg-muted/30 border border-transparent hover:border-border/50 text-muted-foreground w-full text-left"
             >
               <Clock className="h-4 w-4" />
               <span className="text-sm font-medium">Log time to Calendar</span>
@@ -545,7 +545,7 @@ const TaskPanelContent = React.memo(function TaskPanelContent({
           onChange={(value: string) =>
             updateTask({ updateRequest: { id: task.id, description: value } })
           }
-          className="text-sm text-muted-foreground rounded-lg min-h-[44px] px-2.5 py-2 transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
+          className="text-sm text-muted-foreground rounded-lg min-h-[44px] px-2.5 py-2 transition-colors duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
           placeholder={t("sidePanel.description.placeholder", "Add description...")}
           multiline={true}
           allowEmpty={true}
@@ -635,7 +635,7 @@ const TaskPanelContent = React.memo(function TaskPanelContent({
           onChange={(value: string) => updateTask({ updateRequest: { id: task.id, notes: value } })}
           onImageUpload={handleUploadNotesImages}
           onImageClick={setPreviewImage}
-          className="text-sm text-muted-foreground rounded-lg min-h-[72px] px-2.5 py-2 transition-all duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
+          className="text-sm text-muted-foreground rounded-lg min-h-[72px] px-2.5 py-2 transition-colors duration-200 min-w-56 max-w-lg bg-muted/30 focus:border-1"
           placeholder={t("sidePanel.notes.placeholder", "Add notes or drop images...")}
           multiline={true}
           allowEmpty={true}

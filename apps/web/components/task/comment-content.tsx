@@ -5,10 +5,11 @@ import { MessageSquare, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { useAtomValue, useSetAtom } from "jotai"
+import { atom, useAtomValue, useSetAtom } from "jotai"
 import { v4 as uuidv4 } from "uuid"
 import { updateTaskAtom } from "@tasktrove/atoms/core/tasks"
-import { tasksAtom, userAtom } from "@tasktrove/atoms/data/base/atoms"
+import { userAtom } from "@tasktrove/atoms/data/base/atoms"
+import { taskByIdAtom } from "@tasktrove/atoms/ui/selection"
 import { quickAddTaskAtom, updateQuickAddTaskAtom } from "@tasktrove/atoms/ui/dialogs"
 import type { Task, TaskComment } from "@tasktrove/types/core"
 import type { CreateTaskRequest } from "@tasktrove/types/api-requests"
@@ -30,6 +31,8 @@ interface CommentContentProps {
   scrollToBottomKey?: number // When this changes, triggers scroll to bottom
 }
 
+const EMPTY_TASK_ATOM = atom<Task | undefined>(undefined)
+
 export function CommentContent({
   taskId,
   task: legacyTask,
@@ -42,19 +45,21 @@ export function CommentContent({
   // Translation setup
   const { t } = useTranslation("task")
 
-  const allTasks = useAtomValue(tasksAtom)
+  const isNewTask = !taskId && !legacyTask
+  const taskFromStore = useAtomValue(
+    taskId && !legacyTask ? taskByIdAtom(createTaskId(taskId)) : EMPTY_TASK_ATOM,
+  )
   const currentUser = useAtomValue(userAtom)
   const updateTask = useSetAtom(updateTaskAtom)
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
   const newTask = useAtomValue(quickAddTaskAtom)
-  const isNewTask = !taskId && !legacyTask
   const isMobile = useIsMobile()
 
-  // Get the task data - either from quick-add atom, legacy prop, or find by ID
+  // Get the task data - either from quick-add atom, legacy prop, or scoped selector by ID
   const task: Task | CreateTaskRequest | undefined = (() => {
     if (legacyTask) return legacyTask // Legacy prop support
     if (isNewTask) return newTask // Quick-add mode
-    return allTasks.find((t: Task) => t.id === taskId) // Existing task mode
+    return taskFromStore // Existing task mode
   })()
 
   const [newComment, setNewComment] = useState("")

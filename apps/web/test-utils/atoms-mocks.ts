@@ -241,6 +241,7 @@ vi.mock("@tasktrove/atoms/ui/selection", () => {
     selectedTaskIdAtom,
     selectedTasksAtom,
     selectedTaskAtom: createMockAtom("selectedTaskAtom"),
+    hasSelectedTaskAtom: createMockAtom("hasSelectedTaskAtom", false),
     hoveredTaskIdAtom,
     selectedTaskRouteContextAtom: createMockAtom("selectedTaskRouteContextAtom"),
     setSelectedTaskIdAtom: createMockAtom("setSelectedTaskIdAtom"),
