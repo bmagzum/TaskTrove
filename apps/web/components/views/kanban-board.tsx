@@ -35,7 +35,7 @@ export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBo
 
         {/* Scrollable Kanban Columns */}
         <div className="flex-1 min-h-0 overflow-x-auto [contain:layout_style]">
-          <div className="pb-3 flex flex-col sm:flex-row gap-2 h-full min-h-0 sm:min-w-full sm:w-max">
+          <div className="pb-3 flex flex-col sm:flex-row gap-2 h-full min-h-0">
             {project?.sections.map((section, index) => (
               <Section
                 key={section.id}
@@ -44,14 +44,14 @@ export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBo
                 sectionId={section.id}
                 projectId={project.id}
                 droppableId={`kanban-${project.id}-section-${index}`}
-                wrapperClassName="w-full sm:flex-1 sm:min-w-[280px] h-full flex flex-col rounded-lg border bg-muted dark:bg-background min-h-0 overflow-hidden [contain:layout_style]"
+                wrapperClassName="w-full sm:w-[256px] sm:shrink-0 h-full flex flex-col rounded-lg border bg-muted dark:bg-background min-h-0 overflow-hidden [contain:layout_style]"
               />
             ))}
             {canAddSection && project && (
               <button
                 type="button"
                 onClick={() => openSectionDialog({ projectId: project.id })}
-                className="w-full sm:w-[280px] sm:shrink-0 h-11 sm:h-12 flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/40 hover:bg-muted/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="w-full sm:w-[256px] sm:shrink-0 h-11 sm:h-12 flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/40 hover:bg-muted/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t("actions.addSection", "Add Section")}</span>

@@ -188,13 +188,13 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(containedColumn).not.toBeNull()
   })
 
-  it("uses sm:flex-1 sm:min-w-[280px] to fill horizontal space and stretches column body to full vertical height", () => {
+  it("uses fixed 256px column width without stretching and stretches column body to full vertical height", () => {
     const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174012")
     const sectionA = createGroupId("123e4567-e89b-12d3-a456-426614174022")
     const sectionB = createGroupId("123e4567-e89b-12d3-a456-426614174023")
     const project: Project = {
       id: projectId,
-      name: "Flex Columns",
+      name: "Compact Columns",
       color: "#000000",
       sections: [
         { id: sectionA, type: "section", name: "To Do", color: "#000000", items: [] },
@@ -217,8 +217,9 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(columns).toHaveLength(2)
     for (const column of columns) {
       const cls = column.getAttribute("class") ?? ""
-      expect(cls).toContain("sm:flex-1")
-      expect(cls).toContain("sm:min-w-[280px]")
+      expect(cls).toContain("sm:w-[256px]")
+      expect(cls).toContain("sm:shrink-0")
+      expect(cls).not.toContain("sm:flex-1")
       expect(cls).toContain("h-full")
       expect(cls).toContain("min-h-0")
 
@@ -231,9 +232,9 @@ describe("Kanban resize, containment, and memoization performance", () => {
       expect(bodyCls).toContain("flex-col")
     }
 
-    // Row wrapper must stretch to at least full viewport width on sm+ so 2-3 columns fill space
+    // Row wrapper must not force sm:min-w-full / stretching
     const row = columns[0]?.parentElement
-    expect(row?.getAttribute("class") ?? "").toContain("sm:min-w-full")
+    expect(row?.getAttribute("class") ?? "").not.toContain("sm:min-w-full")
   })
 
   it("renders inline Add Section column trigger in project Kanban view and hides it in Inbox", () => {
@@ -257,7 +258,7 @@ describe("Kanban resize, containment, and memoization performance", () => {
 
     const addSectionBtn = screen.getByRole("button", { name: /add section/i })
     expect(addSectionBtn).toBeInTheDocument()
-    expect(addSectionBtn.className).toContain("sm:w-[280px]")
+    expect(addSectionBtn.className).toContain("sm:w-[256px]")
     expect(addSectionBtn.className).toContain("sm:shrink-0")
 
     fireEvent.click(addSectionBtn)
