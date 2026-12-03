@@ -85,7 +85,9 @@ test("smoke: sign in, create task with description and notes, persist across rel
   const taskDescription = "Short plain summary"
   const taskNotes = "Detailed **markdown** notes"
 
-  await dialog.getByPlaceholder("Task name").fill(taskTitle)
+  await dialog
+    .getByRole("combobox", { name: "Quick add task input with natural language parsing" })
+    .fill(taskTitle)
   await dialog.getByPlaceholder("Description").fill(taskDescription)
   await dialog.getByPlaceholder("Notes (Markdown & images)...").fill(taskNotes)
 
