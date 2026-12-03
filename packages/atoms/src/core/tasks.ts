@@ -426,28 +426,35 @@ export const addCommentAtom = atom(
       const tasks = get(tasksAtom);
       const { taskId, id, content } = request;
 
-      const updatedTasks = tasks.map((task: Task) => {
-        if (task.id !== taskId) return task;
+      const targetTask = tasks.find((task: Task) => task.id === taskId);
+      if (!targetTask) {
+        log.warn(
+          { taskId, module: "tasks" },
+          "Task not found for comment update",
+        );
+        return;
+      }
 
-        if (id) {
-          // Update existing comment
-          const updatedComments = task.comments.map((comment) =>
+      const updatedComments: TaskComment[] = id
+        ? targetTask.comments.map((comment) =>
             comment.id === id ? { ...comment, content } : comment,
-          );
-          return { ...task, comments: updatedComments };
-        } else {
-          // Create new comment
-          const newComment: TaskComment = {
-            id: createCommentId(uuidv4()),
-            content,
-            createdAt: new Date(),
-            userId: currentUser.id,
-          };
-          return { ...task, comments: [...task.comments, newComment] };
-        }
-      });
+          )
+        : [
+            ...targetTask.comments,
+            {
+              id: createCommentId(uuidv4()),
+              content,
+              createdAt: new Date(),
+              userId: currentUser.id,
+            },
+          ];
 
-      set(tasksAtom, updatedTasks);
+      void set(updateTaskAtom, {
+        updateRequest: {
+          id: taskId,
+          comments: updatedComments,
+        },
+      });
 
       if (id) {
         log.info(
@@ -455,8 +462,7 @@ export const addCommentAtom = atom(
           "Comment updated on task",
         );
       } else {
-        const task = updatedTasks.find((t) => t.id === taskId);
-        const newCommentId = task?.comments[task.comments.length - 1]?.id;
+        const newCommentId = updatedComments[updatedComments.length - 1]?.id;
         log.info(
           {
             taskId,

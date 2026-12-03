@@ -207,10 +207,12 @@ export const buildTaskUpdatePayloads = (
     );
     const currentSectionId = findSectionIdForTask(taskId, projects);
 
+    const projectChanging =
+      update.projectId !== undefined && update.projectId !== sourceProjectId;
     const targetSectionId: GroupId | null =
       update.sectionId !== undefined
         ? update.sectionId
-        : targetProject && update.projectId !== undefined
+        : targetProject && projectChanging
           ? getDefaultSectionId(targetProject)
           : currentSectionId;
 
