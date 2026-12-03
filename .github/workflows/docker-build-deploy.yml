@@ -97,10 +97,26 @@ jobs:
     if: needs.build-and-push.outputs.EXISTS == 'false'
 
     steps:
+      - name: Check Kubernetes configuration
+        id: kube-check
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          KUBE_NAMESPACE: ${{ secrets.KUBE_NAMESPACE }}
+          KUBE_DEPLOYMENT: ${{ secrets.KUBE_DEPLOYMENT }}
+        run: |
+          if [ -n "$KUBE_CONFIG" ] && [ -n "$KUBE_NAMESPACE" ] && [ -n "$KUBE_DEPLOYMENT" ]; then
+            echo "CONFIGURED=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "CONFIGURED=false" >> "$GITHUB_OUTPUT"
+            echo "Kubernetes deploy secrets not configured; skipping demo deploy."
+          fi
+
       - name: Checkout repository
+        if: steps.kube-check.outputs.CONFIGURED == 'true'
         uses: actions/checkout@v5
-        
+
       - name: Deploy to demo instance
+        if: steps.kube-check.outputs.CONFIGURED == 'true'
         uses: actions-hub/kubectl@master
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
@@ -148,13 +164,26 @@ jobs:
           USE_AUTO_NOTES: ${{ steps.changelog.outputs.USE_AUTO_NOTES }}
           RELEASE_NOTES: ${{ steps.changelog.outputs.RELEASE_NOTES }}
         run: |
+          if gh release view "v$VERSION" --repo="$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; skipping release creation."
+            exit 0
+          fi
+
           if [ "$USE_AUTO_NOTES" = "true" ]; then
             # Fallback to auto-generated notes if no changelog found
-            gh release create "v$VERSION" \
-                --repo="$GITHUB_REPOSITORY" \
-                --title="TaskTrove v$VERSION" \
-                --generate-notes \
-                --notes-start-tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || echo "")
+            LATEST_TAG=$(gh release list --repo="$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || echo "")
+            if [ -n "$LATEST_TAG" ]; then
+              gh release create "v$VERSION" \
+                  --repo="$GITHUB_REPOSITORY" \
+                  --title="TaskTrove v$VERSION" \
+                  --generate-notes \
+                  --notes-start-tag="$LATEST_TAG"
+            else
+              gh release create "v$VERSION" \
+                  --repo="$GITHUB_REPOSITORY" \
+                  --title="TaskTrove v$VERSION" \
+                  --generate-notes
+            fi
           else
             # Use changelog content
             gh release create "v$VERSION" \
