@@ -259,8 +259,12 @@ describe("Kanban resize, containment, and memoization performance", () => {
 
     const addSectionBtn = screen.getByRole("button", { name: /add section/i })
     expect(addSectionBtn).toBeInTheDocument()
-    expect(addSectionBtn.className).toContain("sm:w-[220px]")
-    expect(addSectionBtn.className).toContain("sm:shrink-0")
+    expect(addSectionBtn.className).toContain("w-auto")
+    expect(addSectionBtn.className).toContain("shrink-0")
+    expect(addSectionBtn.className).toContain("justify-start")
+    expect(addSectionBtn.className).toContain("whitespace-nowrap")
+    expect(addSectionBtn.className).not.toContain("sm:w-[220px]")
+    expect(addSectionBtn.className).not.toContain("border-dashed")
 
     fireEvent.click(addSectionBtn)
     expect(openSectionDialogSpy).toHaveBeenCalledWith({ projectId })

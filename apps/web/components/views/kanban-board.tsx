@@ -51,7 +51,7 @@ export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBo
               <button
                 type="button"
                 onClick={() => openSectionDialog({ projectId: project.id })}
-                className="w-full sm:w-[220px] sm:shrink-0 h-11 sm:h-12 flex items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/40 hover:bg-muted/80 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="self-start w-auto shrink-0 h-10 px-2.5 flex items-center justify-start gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t("actions.addSection", "Add Section")}</span>
