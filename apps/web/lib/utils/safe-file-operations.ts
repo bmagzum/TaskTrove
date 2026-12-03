@@ -9,6 +9,7 @@ import { DataFileSerializationSchema } from "@tasktrove/types/data-file"
 import { DEFAULT_DATA_FILE_PATH, DEFAULT_DATA_DIR, DEFAULT_AVATAR_DIR } from "@tasktrove/constants"
 import tutorialData from "@/lib/constants/tutorial-data.json"
 import { migrateTaskDescriptionImagesToNotes } from "@/lib/utils/migrate-task-notes"
+import { migrateDuplicateRecurringTimeLogs } from "@/lib/utils/migrate-recurring-timelogs"
 
 // Create a mutex instance to synchronize all file read/write operations
 const fileOperationsMutex = new Mutex()
@@ -31,17 +32,24 @@ export async function safeReadDataFile({
   })
 
   if (existing !== undefined) {
-    const { tasks: migratedTasks, migratedCount } = migrateTaskDescriptionImagesToNotes(
-      existing.tasks,
-    )
-    if (migratedCount > 0) {
+    const notesMigration = migrateTaskDescriptionImagesToNotes(existing.tasks)
+    const timeLogsMigration = migrateDuplicateRecurringTimeLogs(notesMigration.tasks)
+    const totalMigrated = notesMigration.migratedCount + timeLogsMigration.migratedCount
+    if (totalMigrated > 0) {
       const migratedData: DataFile = {
         ...existing,
-        tasks: migratedTasks,
+        tasks: timeLogsMigration.tasks,
       }
       if (process.env.NODE_ENV !== "test") {
         await safeWriteDataFile({ filePath, data: migratedData })
-        log.info(`Migrated ${migratedCount} task(s) with description images into notes`)
+        if (notesMigration.migratedCount > 0) {
+          log.info(
+            `Migrated ${notesMigration.migratedCount} task(s) with description images into notes`,
+          )
+        }
+        if (timeLogsMigration.migratedCount > 0) {
+          log.info(`Deduplicated recurring timeLogs on ${timeLogsMigration.migratedCount} task(s)`)
+        }
       }
       return migratedData
     }

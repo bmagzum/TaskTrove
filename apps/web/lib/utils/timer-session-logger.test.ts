@@ -11,6 +11,7 @@ import {
   formatTimeSpan,
   getTaskEstimationProgress,
   getTaskLoggedSeconds,
+  getTaskScopedTimeLogs,
 } from "./timer-session-logger"
 
 const TASK_ID = createTaskId("11111111-1111-4111-8111-111111111111")
@@ -282,5 +283,87 @@ describe("timer-session-logger", () => {
     expect(subtasksOnly.ownEstimatedSeconds).toBe(0)
     expect(subtasksOnly.subtasksEstimatedSeconds).toBe(1500)
     expect(subtasksOnly.remainingMinutes).toBe(25)
+  })
+
+  it("scopes recurring occurrence logged time to only its own sessions, excluding logs owned by earlier completed occurrences", () => {
+    const yesterdayLog: TaskTimeLog = {
+      id: "shared-log-yesterday",
+      date: "2026-12-02",
+      startTime: "10:03",
+      endTime: "10:22",
+      durationSeconds: 1140, // 19m
+      source: "pomodoro",
+    }
+    const todayLog: TaskTimeLog = {
+      id: "today-log",
+      date: "2026-12-03",
+      startTime: "09:00",
+      endTime: "09:25",
+      durationSeconds: 1500, // 25m
+      source: "pomodoro",
+    }
+
+    const completedYesterday = makeTask({
+      id: createTaskId("c8192940-0000-4000-8000-000000000001"),
+      title: "Mourning Routine",
+      completed: true,
+      dueDate: new Date("2026-12-02T00:00:00.000Z"),
+      completedAt: new Date("2026-12-02T10:22:00.000Z"),
+      estimation: 1800,
+      timeLogs: [yesterdayLog],
+    })
+
+    const currentOccurrence = makeTask({
+      id: createTaskId("c208d69b-0000-4000-8000-000000000002"),
+      title: "Mourning Routine",
+      completed: false,
+      recurring: "RRULE:FREQ=DAILY",
+      dueDate: new Date("2026-12-03T00:00:00.000Z"),
+      estimation: 1800, // 30m
+      timeLogs: [yesterdayLog, todayLog],
+    })
+
+    const allTasks = [completedYesterday, currentOccurrence]
+
+    // Current occurrence sees only Today's 25m log (not Yesterday's 19m)
+    expect(getTaskScopedTimeLogs(currentOccurrence, allTasks)).toEqual([todayLog])
+    expect(getTaskLoggedSeconds(currentOccurrence, allTasks)).toBe(1500)
+
+    const currentProgress = getTaskEstimationProgress(currentOccurrence, 0, allTasks)
+    expect(currentProgress.totalSeconds).toBe(1500)
+    expect(currentProgress.estimatedSeconds).toBe(1800)
+    expect(currentProgress.percent).toBe(83)
+    expect(currentProgress.remainingSeconds).toBe(300)
+    expect(currentProgress.isOverEstimate).toBe(false)
+
+    // Completed yesterday occurrence still owns its 19m historical log
+    expect(getTaskScopedTimeLogs(completedYesterday, allTasks)).toEqual([yesterdayLog])
+    expect(getTaskLoggedSeconds(completedYesterday, allTasks)).toBe(1140)
+
+    // Non-recurring task with logs across multiple days sums all sessions
+    const nonRecurring = makeTask({
+      id: createTaskId("33333333-3333-4333-8333-333333333333"),
+      title: "Multi-day task",
+      timeLogs: [
+        {
+          id: "nr-1",
+          date: "2026-12-01",
+          startTime: "09:00",
+          endTime: "09:15",
+          durationSeconds: 900,
+          source: "pomodoro",
+        },
+        {
+          id: "nr-2",
+          date: "2026-12-02",
+          startTime: "10:00",
+          endTime: "10:20",
+          durationSeconds: 1200,
+          source: "stopwatch",
+        },
+      ],
+    })
+    expect(getTaskScopedTimeLogs(nonRecurring, [...allTasks, nonRecurring])).toHaveLength(2)
+    expect(getTaskLoggedSeconds(nonRecurring, [...allTasks, nonRecurring])).toBe(2100)
   })
 })

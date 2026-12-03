@@ -47,7 +47,7 @@ import { draggingTaskIdsAtom } from "@tasktrove/atoms/ui/drag"
 import { focusTaskActionAtom } from "@tasktrove/atoms/ui/task-focus"
 import { addCommentAtom } from "@tasktrove/atoms/core/tasks"
 import { log } from "@/lib/utils/logger"
-import { labelsAtom, settingsAtom } from "@tasktrove/atoms/data/base/atoms"
+import { labelsAtom, settingsAtom, tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import { addLabelAndWaitForRealIdAtom } from "@tasktrove/atoms/core/labels"
 import type { Task, TaskTimeLog } from "@tasktrove/types/core"
 import type { LabelId } from "@tasktrove/types/id"
@@ -59,6 +59,7 @@ import {
   formatLoggedDuration,
   formatTimeSpan,
   getTaskEstimationProgress,
+  getTaskScopedTimeLogs,
 } from "@/lib/utils/timer-session-logger"
 import {
   extractImageFilesFromDataTransfer,
@@ -187,6 +188,7 @@ function TaskPanelContent({
   const { t } = useTranslation("task")
   const updateTask = useSetAtom(updateTaskAtom)
   const settings = useAtomValue(settingsAtom)
+  const allTasks = useAtomValue(tasksAtom)
   const pomodoro = useAtomValue(pomodoroTimerAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
@@ -214,9 +216,9 @@ function TaskPanelContent({
         : pomodoro.elapsedTime) / 1000
     : 0
 
-  const estimationProgress = getTaskEstimationProgress(task, activeTimerElapsedSeconds)
+  const estimationProgress = getTaskEstimationProgress(task, activeTimerElapsedSeconds, allTasks)
 
-  const sortedTimeLogs = [...(task.timeLogs ?? [])].sort((a, b) => {
+  const sortedTimeLogs = [...getTaskScopedTimeLogs(task, allTasks)].sort((a, b) => {
     if (a.date !== b.date) return b.date.localeCompare(a.date)
     return b.startTime.localeCompare(a.startTime)
   })

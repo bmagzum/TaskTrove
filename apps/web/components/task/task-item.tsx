@@ -117,8 +117,9 @@ function TimeEstimationTrigger({
         : pomodoro.elapsedTime) / 1000
     : 0
 
+  const allTasks = useAtomValue(tasksAtom)
   const { estimation, ownEstimation, subtasksEstimation } = getEffectiveEstimation(task)
-  const totalLoggedSeconds = getTaskLoggedSeconds(task) + liveElapsedSeconds
+  const totalLoggedSeconds = getTaskLoggedSeconds(task, allTasks) + liveElapsedSeconds
   const hasEstimate = estimation > 0
   const hasLogged = totalLoggedSeconds > 0 || isActiveTimer
   const hasDisplay = hasEstimate || hasLogged

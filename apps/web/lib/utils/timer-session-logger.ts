@@ -2,6 +2,7 @@ import { atomWithStorage } from "jotai/utils"
 import type { Task, TaskTimeLog, TaskTimeLogSource } from "@tasktrove/types/core"
 import type { UpdateTaskRequest } from "@tasktrove/types/api-requests"
 import { getEffectiveEstimation } from "@tasktrove/utils/time-estimation"
+import { resolveCanonicalTimeLogOwners } from "./migrate-recurring-timelogs"
 
 export const DEFAULT_MIN_LOG_MINUTES = 1
 export const MAX_MIN_LOG_MINUTES = 60
@@ -235,10 +236,26 @@ export function formatDurationSummary(seconds: number): string {
 }
 
 /**
- * Returns the sum of all logged time durations (in seconds) recorded in task.timeLogs.
+ * Returns the `timeLogs` belonging to this specific task occurrence, excluding any
+ * stale duplicate `timeLog.id` whose canonical owner is an earlier completed occurrence.
  */
-export function getTaskLoggedSeconds(task: Task): number {
+export function getTaskScopedTimeLogs(task: Task, allTasks?: readonly Task[]): TaskTimeLog[] {
   const logs = task.timeLogs ?? []
+  if (logs.length === 0 || !allTasks || allTasks.length <= 1) {
+    return logs
+  }
+  const ownerIdByLogId = resolveCanonicalTimeLogOwners(allTasks)
+  return logs.filter((entry) => {
+    const ownerId = ownerIdByLogId.get(entry.id)
+    return ownerId === undefined || ownerId === task.id
+  })
+}
+
+/**
+ * Returns the sum of all logged time durations (in seconds) recorded for this task occurrence.
+ */
+export function getTaskLoggedSeconds(task: Task, allTasks?: readonly Task[]): number {
+  const logs = getTaskScopedTimeLogs(task, allTasks)
   return logs.reduce((total, entry) => total + Math.max(0, entry.durationSeconds), 0)
 }
 
@@ -265,12 +282,13 @@ export interface TaskEstimationProgress {
 export function getTaskEstimationProgress(
   task: Task,
   activeElapsedSeconds: number = 0,
+  allTasks?: readonly Task[],
 ): TaskEstimationProgress {
   const { estimation, ownEstimation, subtasksEstimation } = getEffectiveEstimation(task)
   const estimatedSeconds = Math.max(0, Math.round(estimation))
   const ownEstimatedSeconds = Math.max(0, Math.round(ownEstimation))
   const subtasksEstimatedSeconds = Math.max(0, Math.round(subtasksEstimation))
-  const loggedSeconds = getTaskLoggedSeconds(task)
+  const loggedSeconds = getTaskLoggedSeconds(task, allTasks)
   const liveSeconds = Math.max(0, Math.round(activeElapsedSeconds))
   const totalSeconds = loggedSeconds + liveSeconds
   const remainingSeconds = Math.max(0, estimatedSeconds - totalSeconds)
