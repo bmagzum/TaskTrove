@@ -6,7 +6,7 @@
  */
 
 import { atom } from "jotai";
-import { atomFamily } from "jotai/utils";
+import { atomFamily, selectAtom } from "jotai/utils";
 import type { ViewId } from "@tasktrove/types/id";
 import { baseFilteredTasksAtom } from "@tasktrove/atoms/data/tasks/filters";
 import {
@@ -51,6 +51,19 @@ export const uiFilteredTasksForViewAtom = atomFamily((viewId: ViewId) =>
   }),
 );
 
+// Ignore compactView and showSidePanel changes so toggling Hide Details or
+// the right side panel does not recompute filtered/sorted task arrays.
+const filteredTasksViewStateAtom = selectAtom(
+  currentViewStateAtom,
+  (state) => state,
+  (a, b) =>
+    a.sortBy === b.sortBy &&
+    a.sortDirection === b.sortDirection &&
+    a.showCompleted === b.showCompleted &&
+    a.showOverdue === b.showOverdue &&
+    a.searchQuery === b.searchQuery,
+);
+
 /**
  * Filtered tasks for the current view
  * This is the main atom that components should use
@@ -60,9 +73,9 @@ export const uiFilteredTasksForViewAtom = atomFamily((viewId: ViewId) =>
 export const filteredTasksAtom = atom((get) => {
   try {
     const currentView = get(currentViewAtom);
-    const viewState = get(currentViewStateAtom);
+    const viewState = get(filteredTasksViewStateAtom);
     const focusVisibility = get(taskFocusVisibilityAtom);
-    const selectedTaskId = get(selectedTaskIdAtom);
+    const selectedTaskId = focusVisibility ? get(selectedTaskIdAtom) : null;
 
     // Get UI-filtered tasks for current view
     const baseTasks = get(baseFilteredTasksAtom);

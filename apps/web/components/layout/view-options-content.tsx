@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { startTransition, useEffect, useState } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { VIEW_CONFIG_OPTIONS } from "@tasktrove/constants"
 import {
@@ -79,6 +79,11 @@ export function ViewOptionsContent({ onAdvancedSearch, viewId }: ViewOptionsCont
   const [hoveredViewMode, setHoveredViewMode] = useState<"list" | "kanban" | "calendar" | null>(
     null,
   )
+  const [optimisticCompactView, setOptimisticCompactView] = useState(viewState.compactView)
+
+  useEffect(() => {
+    setOptimisticCompactView(viewState.compactView)
+  }, [viewState.compactView])
 
   const isKanbanDisabled = () => routeContext.routeType !== "project"
   const isShowCompletedDisabled = () => viewConfig.showCompletedDisabled
@@ -396,8 +401,13 @@ export function ViewOptionsContent({ onAdvancedSearch, viewId }: ViewOptionsCont
               </Label>
               <Switch
                 id="compact-view"
-                checked={viewState.compactView}
-                onCheckedChange={(checked) => setViewOptions({ compactView: checked })}
+                checked={optimisticCompactView}
+                onCheckedChange={(checked) => {
+                  setOptimisticCompactView(checked)
+                  startTransition(() => {
+                    setViewOptions({ compactView: checked })
+                  })
+                }}
                 className="cursor-pointer"
               />
             </div>

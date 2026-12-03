@@ -2,6 +2,7 @@
 
 import React from "react"
 import { useAtomValue } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { projectAtoms } from "@tasktrove/atoms/core/projects"
 import { filteredTasksAtom } from "@tasktrove/atoms/ui/filtered-tasks"
 import { currentViewAtom, currentViewStateAtom } from "@tasktrove/atoms/ui/views"
@@ -20,17 +21,18 @@ interface MainContentProps {
   onVoiceCommand: (command: VoiceCommand) => void
 }
 
+const mainContentViewModeAtom = selectAtom(currentViewStateAtom, (state) => state.viewMode)
+
 export function MainContent({ onVoiceCommand }: MainContentProps): React.ReactElement {
   // TODO: Implement voice command functionality
   void onVoiceCommand // Mark as intentionally used for future implementation
 
   const currentView = useAtomValue(currentViewAtom)
-  const currentViewState = useAtomValue(currentViewStateAtom)
+  const viewMode = useAtomValue(mainContentViewModeAtom)
   const routeContext = useAtomValue(currentRouteContextAtom)
   const filteredTasks = useAtomValue(filteredTasksAtom)
   const allProjects = useAtomValue(projectAtoms.derived.allProjects)
 
-  const { viewMode } = currentViewState
   const currentProjectId = routeContext.routeType === "project" ? routeContext.viewId : null
 
   const getProjectForView = (): Project | undefined => {
