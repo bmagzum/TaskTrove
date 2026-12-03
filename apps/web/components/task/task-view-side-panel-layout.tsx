@@ -84,13 +84,17 @@ export function TaskViewSidePanelLayout({
     const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
     const currentLayout =
       typeof groupWithLayout.getLayout === "function" ? groupWithLayout.getLayout() : null
-    if (
-      Array.isArray(currentLayout) &&
-      currentLayout.length === 2 &&
-      Math.abs((currentLayout[0] ?? 0) - mainSize) < 0.5 &&
-      Math.abs((currentLayout[1] ?? 0) - panelSize) < 0.5
-    ) {
-      return undefined
+    if (Array.isArray(currentLayout)) {
+      // Skip imperative setLayout until both resizable panels are registered (avoids "Invalid 0 panel layout")
+      if (currentLayout.length !== 2) {
+        return undefined
+      }
+      if (
+        Math.abs((currentLayout[0] ?? 0) - mainSize) < 0.5 &&
+        Math.abs((currentLayout[1] ?? 0) - panelSize) < 0.5
+      ) {
+        return undefined
+      }
     }
 
     try {

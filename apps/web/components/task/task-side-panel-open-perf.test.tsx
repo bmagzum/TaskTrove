@@ -126,92 +126,139 @@ describe("TaskSidePanel open & layout performance", () => {
     mainViewChildrenSpy.mockClear()
     mainViewMountSpy.mockClear()
     scheduleContentMountSpy.mockClear()
+    const storageMap = new Map<string, string>()
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => storageMap.get(key) ?? null,
+        setItem: (key: string, val: string) => {
+          storageMap.set(key, val)
+        },
+        removeItem: (key: string) => {
+          storageMap.delete(key)
+        },
+        clear: () => {
+          storageMap.clear()
+        },
+      },
+    })
   })
 
   it("does not re-render TaskSidePanel or TaskViewSidePanelLayout when unrelated tasks update, and does not mount closed popovers on open", () => {
-    const taskA = makeTask("123e4567-e89b-12d3-a456-426614174601", "Task A")
-    const taskB = makeTask("123e4567-e89b-12d3-a456-426614174602", "Task B")
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const taskA = makeTask("123e4567-e89b-12d3-a456-426614174601", "Task A")
+      const taskB = makeTask("123e4567-e89b-12d3-a456-426614174602", "Task B")
 
-    const store = createStore()
-    store.set(tasksAtom, [taskA, taskB])
-    store.set(setViewOptionsAtom, { showSidePanel: true })
-    store.set(updateGlobalViewOptionsAtom, { sidePanelWidth: 35 })
+      const store = createStore()
+      store.set(tasksAtom, [taskA, taskB])
+      store.set(updateGlobalViewOptionsAtom, { showSidePanel: true, sidePanelWidth: 35 })
 
-    const layoutRenderSpy = vi.fn()
+      const layoutRenderSpy = vi.fn()
+      const nonNestedLayoutRenderSpy = vi.fn()
 
-    render(
-      <Provider store={store}>
-        <React.Profiler id="side-panel-layout" onRender={() => layoutRenderSpy()}>
-          <TaskViewSidePanelLayout>
-            <MainViewChild />
-          </TaskViewSidePanelLayout>
-        </React.Profiler>
-      </Provider>,
-    )
+      const { getByText } = render(
+        <Provider store={store}>
+          <React.Profiler
+            id="side-panel-layout"
+            onRender={(_id, phase) => {
+              layoutRenderSpy()
+              if (phase !== "nested-update") {
+                nonNestedLayoutRenderSpy()
+              }
+            }}
+          >
+            <TaskViewSidePanelLayout>
+              <MainViewChild />
+            </TaskViewSidePanelLayout>
+          </React.Profiler>
+        </Provider>,
+      )
 
-    const selectedTaskSubSpy = vi.fn()
-    store.sub(selectedTaskAtom, selectedTaskSubSpy)
+      const selectedTaskSubSpy = vi.fn()
+      store.sub(selectedTaskAtom, selectedTaskSubSpy)
 
-    // Open side panel by selecting taskA
-    act(() => {
-      store.set(selectedTaskIdAtom, taskA.id)
-    })
+      // Open side panel by selecting taskA
+      act(() => {
+        store.set(selectedTaskIdAtom, taskA.id)
+      })
 
-    // Closed popovers like TaskScheduleContent must not mount eagerly on open
-    expect(scheduleContentMountSpy).not.toHaveBeenCalled()
+      // Side panel must actually be open with bounded render count and no layout warnings
+      expect(getByText("Task A")).toBeInTheDocument()
+      expect(warnSpy).not.toHaveBeenCalled()
 
-    selectedTaskSubSpy.mockClear()
-    const layoutRendersAfterOpen = layoutRenderSpy.mock.calls.length
-    const rendersAfterOpen = sidePanelContentSpy.mock.calls.length
+      // Closed popovers like TaskScheduleContent must not mount eagerly on open
+      expect(scheduleContentMountSpy).not.toHaveBeenCalled()
 
-    // Mutate an unrelated taskB in tasksAtom: selectedTaskAtom & TaskViewSidePanelLayout must NOT fire
-    act(() => {
-      store.set(tasksAtom, [taskA, { ...taskB, title: "Task B updated" }])
-    })
+      selectedTaskSubSpy.mockClear()
+      const layoutRendersAfterOpen = layoutRenderSpy.mock.calls.length
+      const rendersAfterOpen = sidePanelContentSpy.mock.calls.length
+      const mainViewRendersAfterOpen = mainViewChildrenSpy.mock.calls.length
 
-    expect(selectedTaskSubSpy).not.toHaveBeenCalled()
-    expect(sidePanelContentSpy.mock.calls.length).toBe(rendersAfterOpen)
-    expect(layoutRenderSpy.mock.calls.length).toBe(layoutRendersAfterOpen)
+      expect(rendersAfterOpen).toBeGreaterThan(0)
+      expect(rendersAfterOpen).toBeLessThanOrEqual(3)
+      expect(nonNestedLayoutRenderSpy.mock.calls.length).toBeLessThanOrEqual(3)
 
-    // Mutate the selected taskA itself: TaskViewSidePanelLayout must NOT re-render the main layout
-    act(() => {
-      store.set(tasksAtom, [{ ...taskA, title: "Task A updated" }, taskB])
-    })
+      // Mutate an unrelated taskB in tasksAtom: selectedTaskAtom, TaskSidePanel, & TaskViewSidePanelLayout must NOT fire
+      act(() => {
+        store.set(tasksAtom, [taskA, { ...taskB, title: "Task B updated" }])
+      })
 
-    expect(layoutRenderSpy.mock.calls.length).toBe(layoutRendersAfterOpen)
+      expect(selectedTaskSubSpy).not.toHaveBeenCalled()
+      expect(sidePanelContentSpy.mock.calls.length).toBe(rendersAfterOpen)
+      expect(layoutRenderSpy.mock.calls.length).toBe(layoutRendersAfterOpen)
+      expect(mainViewChildrenSpy.mock.calls.length).toBe(mainViewRendersAfterOpen)
+
+      // Mutate the selected taskA itself: main view must NOT re-render while side panel reflects updated title
+      act(() => {
+        store.set(tasksAtom, [{ ...taskA, title: "Task A updated" }, taskB])
+      })
+
+      expect(mainViewChildrenSpy.mock.calls.length).toBe(mainViewRendersAfterOpen)
+      expect(getByText("Task A updated")).toBeInTheDocument()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 
   it("mounts side-panel header/title immediately on initial open without remounting the main view or using slow panel transitions", () => {
-    const taskA = makeTask("123e4567-e89b-12d3-a456-426614174603", "Immediate Open Task")
-    const store = createStore()
-    store.set(tasksAtom, [taskA])
-    store.set(setViewOptionsAtom, { showSidePanel: true })
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const taskA = makeTask("123e4567-e89b-12d3-a456-426614174603", "Immediate Open Task")
+      const store = createStore()
+      store.set(tasksAtom, [taskA])
+      store.set(setViewOptionsAtom, { showSidePanel: true })
+      store.set(selectedTaskIdAtom, null)
 
-    const { getByText } = render(
-      <Provider store={store}>
-        <TaskViewSidePanelLayout>
-          <MainViewChild />
-        </TaskViewSidePanelLayout>
-      </Provider>,
-    )
+      const { getByText } = render(
+        <Provider store={store}>
+          <TaskViewSidePanelLayout>
+            <MainViewChild />
+          </TaskViewSidePanelLayout>
+        </Provider>,
+      )
 
-    const mountsBeforeOpen = mainViewMountSpy.mock.calls.length
-    expect(mountsBeforeOpen).toBeGreaterThan(0)
+      const mountsBeforeOpen = mainViewMountSpy.mock.calls.length
+      expect(mountsBeforeOpen).toBeGreaterThan(0)
 
-    // Initial open: null -> taskA.id
-    act(() => {
-      store.set(selectedTaskIdAtom, taskA.id)
-      store.set(updateGlobalViewOptionsAtom, { showSidePanel: true })
-    })
+      // Initial open: null -> taskA.id
+      act(() => {
+        store.set(selectedTaskIdAtom, taskA.id)
+        store.set(updateGlobalViewOptionsAtom, { showSidePanel: true })
+      })
 
-    expect(store.get(selectedTaskIdAtom)).toBe(taskA.id)
-    expect(store.get(tasksAtom)).toHaveLength(1)
-    expect(store.get(hasSelectedTaskAtom)).toBe(true)
-    expect(store.get(currentViewStateAtom).showSidePanel).toBe(true)
+      expect(store.get(selectedTaskIdAtom)).toBe(taskA.id)
+      expect(store.get(tasksAtom)).toHaveLength(1)
+      expect(store.get(hasSelectedTaskAtom)).toBe(true)
+      expect(store.get(currentViewStateAtom).showSidePanel).toBe(true)
+      expect(warnSpy).not.toHaveBeenCalled()
 
-    // Main view must stay mounted (not unmounted & remounted into ResizablePanelGroup)
-    expect(mainViewMountSpy).toHaveBeenCalledTimes(mountsBeforeOpen)
-    // Header/title must be visible immediately on the first synchronous commit
-    expect(getByText("Immediate Open Task")).toBeInTheDocument()
+      // Main view must stay mounted (not unmounted & remounted into ResizablePanelGroup)
+      expect(mainViewMountSpy).toHaveBeenCalledTimes(mountsBeforeOpen)
+      // Header/title must be visible immediately on the first synchronous commit
+      expect(getByText("Immediate Open Task")).toBeInTheDocument()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

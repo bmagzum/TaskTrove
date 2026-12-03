@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react"
-import { useSetAtom, useAtomValue } from "jotai"
+import { atom, useSetAtom, useAtomValue } from "jotai"
+import { atomFamily, selectAtom } from "jotai/utils"
 import { useTranslation } from "@tasktrove/i18n"
 import {
   X,
@@ -175,6 +176,36 @@ function formatTimeLogDateLabel(dateStr: string): string {
   return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
+const EMPTY_TIME_LOGS: readonly TaskTimeLog[] = []
+const emptyTimeLogsAtom = atom<readonly TaskTimeLog[]>(EMPTY_TIME_LOGS)
+emptyTimeLogsAtom.debugLabel = "emptyTimeLogsAtom"
+
+function areTimeLogsEqual(a: readonly TaskTimeLog[], b: readonly TaskTimeLog[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
+const recurringScopedTimeLogsAtom = atomFamily((taskId: TaskId) => {
+  const derived = selectAtom(
+    tasksAtom,
+    (tasks): readonly TaskTimeLog[] => {
+      if (!Array.isArray(tasks)) return EMPTY_TIME_LOGS
+      const target = tasks.find((t) => t.id === taskId)
+      if (!target || !target.timeLogs || target.timeLogs.length === 0) {
+        return EMPTY_TIME_LOGS
+      }
+      return getTaskScopedTimeLogs(target, tasks)
+    },
+    areTimeLogsEqual,
+  )
+  derived.debugLabel = `recurringScopedTimeLogsAtom:${taskId}`
+  return derived
+})
+
 const TaskLoggedTimeSection = React.memo(function TaskLoggedTimeSection({
   task,
   use24HourTime,
@@ -185,7 +216,21 @@ const TaskLoggedTimeSection = React.memo(function TaskLoggedTimeSection({
   openNewTrigger: number
 }) {
   const updateTask = useSetAtom(updateTaskAtom)
-  const allTasks = useAtomValue(tasksAtom)
+  const needsRecurringTimeLogScoping = Boolean(
+    task.recurring && task.timeLogs && task.timeLogs.length > 0,
+  )
+  const recurringScopedLogs = useAtomValue(
+    needsRecurringTimeLogScoping ? recurringScopedTimeLogsAtom(task.id) : emptyTimeLogsAtom,
+  )
+  const scopedTimeLogs = useMemo(
+    () =>
+      needsRecurringTimeLogScoping
+        ? Array.isArray(recurringScopedLogs)
+          ? recurringScopedLogs
+          : EMPTY_TIME_LOGS
+        : (task.timeLogs ?? EMPTY_TIME_LOGS),
+    [needsRecurringTimeLogScoping, recurringScopedLogs, task.timeLogs],
+  )
   const pomodoro = useAtomValue(pomodoroTimerAtom)
   const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
   const [editingTimeLog, setEditingTimeLog] = useState<TaskTimeLog | null>(null)
@@ -215,18 +260,21 @@ const TaskLoggedTimeSection = React.memo(function TaskLoggedTimeSection({
         : pomodoro.elapsedTime) / 1000
     : 0
 
-  const estimationProgress = useMemo(
-    () => getTaskEstimationProgress(task, activeTimerElapsedSeconds, allTasks),
-    [task, activeTimerElapsedSeconds, allTasks],
-  )
+  const estimationProgress = useMemo(() => {
+    const taskForProgress =
+      scopedTimeLogs === (task.timeLogs ?? EMPTY_TIME_LOGS)
+        ? task
+        : { ...task, timeLogs: [...scopedTimeLogs] }
+    return getTaskEstimationProgress(taskForProgress, activeTimerElapsedSeconds)
+  }, [task, scopedTimeLogs, activeTimerElapsedSeconds])
 
   const sortedTimeLogs = useMemo(
     () =>
-      [...getTaskScopedTimeLogs(task, allTasks)].sort((a, b) => {
+      [...scopedTimeLogs].sort((a, b) => {
         if (a.date !== b.date) return b.date.localeCompare(a.date)
         return b.startTime.localeCompare(a.startTime)
       }),
-    [task, allTasks],
+    [scopedTimeLogs],
   )
 
   const handleEditTimeLog = useCallback((entry: TaskTimeLog) => {
@@ -350,15 +398,17 @@ const TaskLoggedTimeSection = React.memo(function TaskLoggedTimeSection({
         </div>
       )}
 
-      <ManualTimeLogDialog
-        open={manualTimeLogOpen}
-        onOpenChange={(nextOpen) => {
-          setManualTimeLogOpen(nextOpen)
-          if (!nextOpen) setEditingTimeLog(null)
-        }}
-        defaultTaskId={task.id}
-        editingLog={editingTimeLog}
-      />
+      {manualTimeLogOpen && (
+        <ManualTimeLogDialog
+          open={manualTimeLogOpen}
+          onOpenChange={(nextOpen) => {
+            setManualTimeLogOpen(nextOpen)
+            if (!nextOpen) setEditingTimeLog(null)
+          }}
+          defaultTaskId={task.id}
+          editingLog={editingTimeLog}
+        />
+      )}
     </>
   )
 })
