@@ -984,7 +984,7 @@ describe("TaskSidePanel", () => {
         // Find the main panel container by looking for the container with panel styles
         const container = document.querySelector(".absolute.top-0.right-0")
         expect(container).toBeInTheDocument()
-        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px")
+        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px")
         expect(container?.className).toContain("bg-background")
         expect(container?.className).toContain("border-l")
       })
@@ -1005,8 +1005,8 @@ describe("TaskSidePanel", () => {
 
         const container = document.querySelector(".absolute.top-0.right-0")
         expect(container).toBeInTheDocument()
-        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px")
-        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px")
+        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px")
+        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px")
       })
 
       it("handles slide animation classes correctly", () => {
@@ -1160,7 +1160,7 @@ describe("TaskSidePanel", () => {
         expect(screen.queryByTestId("drawer")).not.toBeInTheDocument()
         const container = document.querySelector(".absolute.top-0.right-0")
         expect(container).toBeInTheDocument()
-        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px")
+        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px")
       })
 
       it("maintains task data consistency across responsive modes", () => {
@@ -1395,7 +1395,7 @@ describe("TaskSidePanel", () => {
 
         const container = document.querySelector(".absolute.top-0.right-0")
         expect(container).toBeInTheDocument()
-        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px")
+        expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px")
         expect(container?.className).toContain("h-full")
       })
 
@@ -1611,7 +1611,7 @@ describe("TaskSidePanel", () => {
 
       const container = document.querySelector(".absolute.top-0.right-0")
       expect(container).toBeInTheDocument()
-      expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px") // Main content should account for this width
+      expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px") // Main content should account for this width
     })
 
     it("provides 320px width (w-80) that main content should accommodate", () => {
@@ -1619,7 +1619,7 @@ describe("TaskSidePanel", () => {
 
       const container = document.querySelector(".absolute.top-0.right-0")
       expect(container).toBeInTheDocument()
-      expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("320px") // Tailwind w-80 = 320px
+      expect(container instanceof HTMLElement ? container.style.width : undefined).toBe("420px") // Tailwind w-80 = 320px
     })
   })
 

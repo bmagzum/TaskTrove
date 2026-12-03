@@ -72,10 +72,12 @@ vi.mock("@tasktrove/atoms/ui/selection", () => ({
 }))
 
 vi.mock("@tasktrove/atoms/ui/views", () => ({
+  currentViewAtom: { debugLabel: "currentViewAtom" },
   currentViewStateAtom: { debugLabel: "currentViewStateAtom" },
   setViewOptionsAtom: { debugLabel: "setViewOptionsAtom" },
   sidePanelWidthAtom: { debugLabel: "sidePanelWidthAtom" },
   updateGlobalViewOptionsAtom: { debugLabel: "updateGlobalViewOptionsAtom" },
+  resetSidePanelStateAtom: { debugLabel: "resetSidePanelStateAtom" },
   updateViewStateAtom: { debugLabel: "updateViewStateAtom" },
   getViewStateAtom: () => ({ debugLabel: "currentViewStateAtom" }),
   collapsedSectionsAtom: { debugLabel: "collapsedSectionsAtom" },
@@ -897,15 +899,14 @@ describe("ProjectSectionsView", () => {
   })
 
   it("closes side panel when close button is clicked", async () => {
-    const mockSetViewOptions = vi.fn()
+    const mockResetSidePanelState = vi.fn()
     mockJotai.useSetAtom.mockImplementation((atom) => {
       if (typeof atom === "object" && atom && "debugLabel" in atom) {
         // Type guard confirmed atom has debugLabel, safe to access
         const atomWithLabel: { debugLabel?: unknown } = atom
         const label = String(atomWithLabel.debugLabel ?? "")
-        if (label === "setViewOptionsAtom") return mockSetViewOptions
+        if (label === "resetSidePanelStateAtom") return mockResetSidePanelState
       }
-      if (atom === "mockSetViewOptionsAtom") return mockSetViewOptions
       return vi.fn()
     })
 
@@ -933,7 +934,7 @@ describe("ProjectSectionsView", () => {
     const closeButton = screen.getByTestId("task-side-panel-close")
     await userEvent.click(closeButton)
 
-    expect(mockSetViewOptions).toHaveBeenCalledWith({ showSidePanel: false })
+    expect(mockResetSidePanelState).toHaveBeenCalledTimes(1)
   })
 
   it("shows add section dividers and input form", async () => {
@@ -978,7 +979,7 @@ describe("ProjectSectionsView", () => {
   it("opens quick add dialog when Add Task button is clicked", async () => {
     render(<ProjectSectionsView droppableId="test-droppable" />)
 
-    const addTaskButton = screen.getByText("Add Task")
+    const addTaskButton = screen.getByRole("button", { name: "Add Task" })
     await userEvent.click(addTaskButton)
 
     expect(mockOpenQuickAdd).toHaveBeenCalled()
@@ -1577,13 +1578,13 @@ describe("ProjectSectionsView", () => {
     it("shows Add Task button in flat mode", () => {
       render(<ProjectSectionsView droppableId="test-droppable" supportsSections={false} />)
 
-      expect(screen.getByText("Add Task")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Add Task" })).toBeInTheDocument()
     })
 
     it("opens quick add dialog when Add Task button is clicked in flat mode", async () => {
       render(<ProjectSectionsView droppableId="test-droppable" supportsSections={false} />)
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       await userEvent.click(addTaskButton)
 
       expect(mockOpenQuickAdd).toHaveBeenCalled()

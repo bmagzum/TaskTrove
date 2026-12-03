@@ -197,6 +197,7 @@ vi.mock("@tasktrove/atoms/ui/views", () => {
     sidePanelWidthAtom: createMockAtom("sidePanelWidthAtom", 400),
     sideBarWidthAtom: createMockAtom("sideBarWidthAtom", SIDEBAR_WIDTH_PX_DEFAULT),
     updateGlobalViewOptionsAtom: createMockAtom("updateGlobalViewOptionsAtom"),
+    resetSidePanelStateAtom: createMockAtom("resetSidePanelStateAtom"),
     activeFiltersAtom: createMockAtom("activeFiltersAtom", {}),
     hasActiveFiltersAtom: createMockAtom("hasActiveFiltersAtom", false),
     activeFilterCountAtom: createMockAtom("activeFilterCountAtom", 0),

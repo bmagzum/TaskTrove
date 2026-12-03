@@ -100,7 +100,7 @@ describe("ComingSoonWrapper", () => {
     fireEvent.click(wrapper)
 
     expect(screen.getByText("Test Feature")).toBeInTheDocument()
-    expect(screen.getByText("is cooking!")).toBeInTheDocument()
+    expect(screen.getByText("This feature is not available in this edition.")).toBeInTheDocument()
   })
 
   it("uses default feature name when not provided", () => {
@@ -114,7 +114,7 @@ describe("ComingSoonWrapper", () => {
     fireEvent.click(wrapper)
 
     expect(screen.getByText("this feature")).toBeInTheDocument()
-    expect(screen.getByText("is cooking!")).toBeInTheDocument()
+    expect(screen.getByText("This feature is not available in this edition.")).toBeInTheDocument()
   })
 
   it("prevents event propagation when clicked", () => {

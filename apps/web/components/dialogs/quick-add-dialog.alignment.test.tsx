@@ -113,6 +113,8 @@ vi.mock("@/components/ui/switch", () => ({
 
 vi.mock("lucide-react", () => ({
   Plus: () => <span data-testid="plus-icon">+</span>,
+  ImagePlus: () => <span data-testid="image-plus-icon">🖼️</span>,
+  Loader2: () => <span data-testid="loader-icon">⏳</span>,
   Calendar: () => <span data-testid="calendar-icon">📅</span>,
   Hash: () => <span data-testid="hash-icon">#</span>,
   Tag: () => <span data-testid="tag-icon">🏷️</span>,

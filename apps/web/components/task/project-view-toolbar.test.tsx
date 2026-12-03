@@ -50,6 +50,14 @@ vi.mock("./task-sort-controls", () => ({
   ),
 }))
 
+vi.mock("./task-group-controls", () => ({
+  TaskGroupControls: ({ className }: { className?: string }) => (
+    <div data-testid="task-group-controls" className={className}>
+      <span>Group Controls</span>
+    </div>
+  ),
+}))
+
 // Note: Atom mocks are now centralized in test-utils/atoms-mocks.ts
 
 vi.mock("@/lib/atoms", () => ({
@@ -89,6 +97,9 @@ vi.mock("@/components/ui/button", () => ({
 vi.mock("lucide-react", () => ({
   Plus: () => <svg data-testid="plus-icon">Plus Icon</svg>,
   FolderPlus: () => <svg data-testid="folder-plus-icon">FolderPlus Icon</svg>,
+  Eye: () => <svg data-testid="eye-icon">Eye Icon</svg>,
+  EyeOff: () => <svg data-testid="eye-off-icon">EyeOff Icon</svg>,
+  Layers: () => <svg data-testid="layers-icon">Layers Icon</svg>,
   ArrowUpNarrowWide: () => <svg data-testid="arrow-up-icon">ArrowUp Icon</svg>,
   ArrowDownWideNarrow: () => <svg data-testid="arrow-down-icon">ArrowDown Icon</svg>,
 }))
@@ -203,6 +214,16 @@ describe("ProjectViewToolbar", () => {
     mockJotai.useAtomValue.mockImplementation((atom) => {
       const label = String(atom?.debugLabel ?? "")
       if (label === "currentRouteContextAtom") return mockRouteContext
+      if (label === "currentViewAtom") return "inbox"
+      if (label === "currentViewStateAtom") {
+        return {
+          viewMode: "list",
+          showCompleted: false,
+          groupBy: "none",
+          sortBy: "default",
+          sortDirection: "asc",
+        }
+      }
       if (label === "selectedTasksAtom") return []
       return undefined
     })
@@ -220,7 +241,7 @@ describe("ProjectViewToolbar", () => {
       expect(screen.getByTestId("task-search-input")).toBeInTheDocument()
       expect(screen.getByTestId("task-filter-badges")).toBeInTheDocument()
       expect(screen.getByTestId("task-sort-controls")).toBeInTheDocument()
-      expect(screen.getByText("Add Task")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Add Task" })).toBeInTheDocument()
       expect(screen.getByTestId("plus-icon")).toBeInTheDocument()
     })
 
@@ -245,7 +266,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       expect(addTaskButton).toHaveAttribute("data-variant", "default")
       expect(addTaskButton).toHaveAttribute("data-size", "sm")
       expect(addTaskButton).toHaveClass("shadow-sm", "shrink-0")
@@ -258,7 +279,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      expect(screen.queryByText("Add Section")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Add Section" })).not.toBeInTheDocument()
     })
 
     it("shows Add Section button in project context", () => {
@@ -270,7 +291,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      expect(screen.getByText("Add Section")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Add Section" })).toBeInTheDocument()
       expect(screen.getByTestId("folder-plus-icon")).toBeInTheDocument()
     })
 
@@ -283,7 +304,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addSectionButton = screen.getByText("Add Section")
+      const addSectionButton = screen.getByRole("button", { name: "Add Section" })
       expect(addSectionButton).toHaveAttribute("data-variant", "outline")
       expect(addSectionButton).toHaveAttribute("data-size", "sm")
       expect(addSectionButton).toHaveClass("shadow-sm", "shrink-0")
@@ -301,7 +322,7 @@ describe("ProjectViewToolbar", () => {
       const filterControls = screen.getByTestId("task-filter-controls")
       const searchInput = screen.getByTestId("task-search-input")
       const sortControls = screen.getByTestId("task-sort-controls")
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
 
       const leftGroup = filterControls.parentElement
       expect(leftGroup).toContainElement(searchInput)
@@ -341,7 +362,7 @@ describe("ProjectViewToolbar", () => {
       const flexContainer = filterControls.parentElement
 
       // Should have flex items-center gap-2 classes
-      expect(flexContainer).toHaveClass("flex", "items-center", "gap-2")
+      expect(flexContainer).toHaveClass("flex", "items-center", "gap-1", "sm:gap-2")
     })
   })
 
@@ -355,7 +376,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       await user.click(addTaskButton)
 
       expect(mockOpenQuickAdd).toHaveBeenCalledTimes(1)
@@ -368,7 +389,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       const plusIcon = screen.getByTestId("plus-icon")
 
       expect(addTaskButton).toContainElement(plusIcon)
@@ -432,7 +453,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
 
       // Focus the button and press Enter
       addTaskButton.focus()
@@ -450,7 +471,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
 
       // Focus the button and press Space
       addTaskButton.focus()
@@ -485,7 +506,7 @@ describe("ProjectViewToolbar", () => {
       const filterControls = screen.getByTestId("task-filter-controls")
       const flexContainer = filterControls.parentElement
 
-      expect(flexContainer).toHaveClass("flex", "items-center", "gap-2")
+      expect(flexContainer).toHaveClass("flex", "items-center", "gap-1", "sm:gap-2")
     })
 
     it("applies correct classes to Add Task button in non-project context", () => {
@@ -495,7 +516,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       expect(addTaskButton).toHaveClass("shadow-sm", "shrink-0")
     })
 
@@ -508,7 +529,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addTaskButton = screen.getByText("Add Task")
+      const addTaskButton = screen.getByRole("button", { name: "Add Task" })
       expect(addTaskButton).toHaveClass("shadow-sm", "shrink-0")
       expect(addTaskButton).not.toHaveClass("ml-auto")
     })
@@ -525,7 +546,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addSectionButton = screen.getByText("Add Section")
+      const addSectionButton = screen.getByRole("button", { name: "Add Section" })
       await user.click(addSectionButton)
 
       expect(mockOpenSectionDialog).toHaveBeenCalledTimes(1)
@@ -541,7 +562,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      const addSectionButton = screen.getByText("Add Section")
+      const addSectionButton = screen.getByRole("button", { name: "Add Section" })
       const folderPlusIcon = screen.getByTestId("folder-plus-icon")
 
       expect(addSectionButton).toContainElement(folderPlusIcon)
@@ -556,7 +577,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      expect(screen.queryByText("Add Section")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Add Section" })).not.toBeInTheDocument()
       expect(screen.queryByTestId("folder-plus-icon")).not.toBeInTheDocument()
     })
   })
@@ -571,7 +592,7 @@ describe("ProjectViewToolbar", () => {
         </TestWrapper>,
       )
 
-      expect(screen.getByText("Add Task")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Add Task" })).toBeInTheDocument()
     })
 
     it("handles missing className gracefully", () => {

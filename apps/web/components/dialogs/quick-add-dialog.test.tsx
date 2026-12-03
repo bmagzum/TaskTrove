@@ -111,7 +111,7 @@ vi.mock("@/components/ui/dialog", () => {
 vi.mock("@/components/ui/textarea", () => ({
   Textarea: ({ placeholder, value, onChange, className, rows }: MockComponentProps) => (
     <textarea
-      data-testid="task-description"
+      data-testid={placeholder === "Description" ? "task-description" : "task-notes"}
       placeholder={placeholder}
       value={value}
       onChange={onChange}
@@ -240,6 +240,7 @@ vi.mock("@/hooks/use-mobile", () => ({
 // Mock lucide-react icons
 vi.mock("lucide-react", () => ({
   Plus: () => <span data-testid="plus-icon">+</span>,
+  ImagePlus: () => <span data-testid="image-plus-icon">🖼️</span>,
   Calendar: () => <span data-testid="calendar-icon">📅</span>,
   Hash: () => <span data-testid="hash-icon">#</span>,
   Tag: () => <span data-testid="tag-icon">🏷️</span>,

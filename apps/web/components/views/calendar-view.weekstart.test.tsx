@@ -1,5 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
+
+vi.unmock("@tasktrove/atoms/ui/views")
+
 import { render } from "@/test-utils"
 import { CalendarView } from "./calendar-view"
 
