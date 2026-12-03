@@ -78,6 +78,7 @@ export const buildTaskCreatePayload = (
     id: createTaskId(uuidv4()),
     title: taskData.title || DEFAULT_TASK_TITLE,
     description: taskData.description,
+    notes: taskData.notes,
     completed: DEFAULT_TASK_COMPLETED,
     archived: taskData.archived,
     priority: taskData.priority ?? DEFAULT_TASK_PRIORITY,
