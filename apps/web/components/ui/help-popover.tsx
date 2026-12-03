@@ -44,7 +44,13 @@ export function HelpPopover({
   )
 
   return (
-    <ContentPopover content={helpContent} className="w-80 p-0 text-sm" align={align} side={side}>
+    <ContentPopover
+      content={helpContent}
+      className="w-80 p-0 text-sm"
+      align={align}
+      side={side}
+      exclusive={false}
+    >
       <Button
         variant="ghost"
         size="sm"
