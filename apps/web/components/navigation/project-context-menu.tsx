@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useSetAtom, useAtomValue } from "jotai"
+import { useAtom, useSetAtom, useStore } from "jotai"
 import { EntityContextMenu } from "@/components/ui/custom/entity-context-menu"
 import { projectsAtom, tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import { projectAtoms, updateProjectAtom } from "@tasktrove/atoms/core/projects"
@@ -28,7 +28,7 @@ export function ProjectContextMenu({
 }: ProjectContextMenuProps) {
   // Get project data and actions from atoms
   const [projectsData] = useAtom(projectsAtom)
-  const tasksData = useAtomValue(tasksAtom)
+  const store = useStore()
   const deleteProject = useSetAtom(projectAtoms.actions.deleteProject)
   const deleteTasks = useSetAtom(deleteTasksAtom)
   const updateTasks = useSetAtom(updateTasksAtom)
@@ -42,6 +42,7 @@ export function ProjectContextMenu({
 
   // Helper function to collect all task IDs from a project
   const collectTaskIdsFromProject = (project: Project): TaskId[] => {
+    const tasksData = store.get(tasksAtom)
     return tasksData.filter((task) => task.projectId === project.id).map((task) => task.id)
   }
 

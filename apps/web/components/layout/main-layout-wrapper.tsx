@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useCallback, useRef } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useSetAtom, useStore } from "jotai"
 // Most icons are no longer needed thanks to our atoms!
 // DragDropContext no longer needed with pragmatic-drag-and-drop
 import type { VoiceCommand } from "@tasktrove/types/voice-commands"
@@ -172,7 +172,7 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
   const toggleTask = useSetAtom(toggleTaskAtom)
   // const deleteTask = useSetAtom(taskActions.deleteTask) // DISABLED with gesture handler
   // Dialog state atoms
-  const [selectedTask] = useAtom(selectedTaskAtom)
+  const store = useStore()
   const toggleTaskPanel = useSetAtom(toggleTaskPanelAtom)
   const closeTaskPanel = useSetAtom(closeTaskPanelAtom)
   const setPomodoroOpen = useSetAtom(showPomodoroAtom)
@@ -639,11 +639,13 @@ export function MainLayoutWrapper({ children }: MainLayoutWrapperProps) {
       case "create_task":
         openQuickAddAction()
         break
-      case "complete_task":
+      case "complete_task": {
+        const selectedTask = store.get(selectedTaskAtom)
         if (selectedTask) {
           toggleTask(selectedTask.id)
         }
         break
+      }
       case "search_tasks":
         openSearch()
         break

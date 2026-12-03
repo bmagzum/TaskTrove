@@ -68,7 +68,7 @@ export function MainContent({ onVoiceCommand }: MainContentProps): React.ReactEl
   }
 
   return (
-    <div className="flex-1 flex flex-col transition-all duration-300 h-full">
+    <div className="flex-1 flex flex-col h-full">
       <PermissionChecker />
       <div className="flex-1 flex flex-col h-full">{renderContent()}</div>
     </div>

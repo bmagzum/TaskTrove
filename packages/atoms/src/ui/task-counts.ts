@@ -3,7 +3,7 @@
  */
 
 import { atom, type Getter } from "jotai";
-import { atomFamily } from "jotai/utils";
+import { atomFamily, selectAtom } from "jotai/utils";
 import type { Task, Project } from "@tasktrove/types/core";
 import type { ViewId, ProjectId, LabelId } from "@tasktrove/types/id";
 import { LabelIdSchema, GroupIdSchema } from "@tasktrove/types/id";
@@ -133,9 +133,27 @@ export const taskListForViewAtom = atomFamily((viewId: ViewId) =>
 );
 
 /**
+ * Shallow-compares plain numeric count records so sidebar badge subscribers
+ * are only notified when at least one count actually changes.
+ */
+function shallowEqualCountRecord<T extends Record<string, number>>(
+  a: T,
+  b: T,
+): boolean {
+  if (Object.is(a, b)) return true;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (a[key] !== b[key]) return false;
+  }
+  return true;
+}
+
+/**
  * UI-specific atom for project task counts.
  */
-export const projectTaskCountsAtom = atom<Record<ProjectId, number>>((get) => {
+const rawProjectTaskCountsAtom = atom<Record<ProjectId, number>>((get) => {
   try {
     const projects = get(projectsAtom);
     const tasks = get(activeTasksAtom).filter(
@@ -156,12 +174,18 @@ export const projectTaskCountsAtom = atom<Record<ProjectId, number>>((get) => {
     return {};
   }
 });
+
+export const projectTaskCountsAtom = selectAtom(
+  rawProjectTaskCountsAtom,
+  (counts) => counts,
+  shallowEqualCountRecord,
+);
 projectTaskCountsAtom.debugLabel = "projectTaskCountsAtom";
 
 /**
  * UI-specific atom for label task counts.
  */
-export const labelTaskCountsAtom = atom<Record<LabelId, number>>((get) => {
+const rawLabelTaskCountsAtom = atom<Record<LabelId, number>>((get) => {
   try {
     const labels = get(labelsAtom);
     const tasks = get(activeTasksAtom).filter(
@@ -182,12 +206,18 @@ export const labelTaskCountsAtom = atom<Record<LabelId, number>>((get) => {
     return {};
   }
 });
+
+export const labelTaskCountsAtom = selectAtom(
+  rawLabelTaskCountsAtom,
+  (counts) => counts,
+  shallowEqualCountRecord,
+);
 labelTaskCountsAtom.debugLabel = "labelTaskCountsAtom";
 
 /**
  * UI-specific atom for task view counts.
  */
-export const taskCountsAtom = atom((get) => {
+const rawTaskCountsAtom = atom((get) => {
   try {
     // Raw counts (not view-specific, always show all active/completed)
     const activeTasks = get(activeTasksAtom);
@@ -229,4 +259,10 @@ export const taskCountsAtom = atom((get) => {
     };
   }
 });
+
+export const taskCountsAtom = selectAtom(
+  rawTaskCountsAtom,
+  (counts) => counts,
+  shallowEqualCountRecord,
+);
 taskCountsAtom.debugLabel = "taskCountsAtom";
