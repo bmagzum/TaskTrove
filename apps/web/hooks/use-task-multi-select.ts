@@ -1,5 +1,5 @@
 import { useCallback } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useSetAtom, useStore } from "jotai"
 import {
   lastSelectedTaskAtom,
   selectRangeAtom,
@@ -23,8 +23,7 @@ interface MultiSelectClickPayload {
 }
 
 export function useTaskMultiSelectClick() {
-  const lastSelectedTask = useAtomValue(lastSelectedTaskAtom)
-  const selectedTaskId = useAtomValue(selectedTaskIdAtom)
+  const store = useStore()
   const toggleTaskSelection = useSetAtom(toggleTaskSelectionAtom)
   const selectRange = useSetAtom(selectRangeAtom)
 
@@ -32,7 +31,7 @@ export function useTaskMultiSelectClick() {
     ({ taskId, sortedTaskIds, getRangeTaskIds, event }: MultiSelectClickPayload) => {
       const isCmdOrCtrl = event.metaKey || event.ctrlKey
       const isShift = event.shiftKey
-      const rangeAnchor = lastSelectedTask ?? selectedTaskId
+      const rangeAnchor = store.get(lastSelectedTaskAtom) ?? store.get(selectedTaskIdAtom)
 
       if (isCmdOrCtrl) {
         toggleTaskSelection(taskId)
@@ -67,6 +66,6 @@ export function useTaskMultiSelectClick() {
 
       return false
     },
-    [lastSelectedTask, selectRange, selectedTaskId, toggleTaskSelection],
+    [store, selectRange, toggleTaskSelection],
   )
 }

@@ -241,7 +241,7 @@ export function formatDurationSummary(seconds: number): string {
  */
 export function getTaskScopedTimeLogs(task: Task, allTasks?: readonly Task[]): TaskTimeLog[] {
   const logs = task.timeLogs ?? []
-  if (logs.length === 0 || !allTasks || allTasks.length <= 1) {
+  if (!task.recurring || logs.length === 0 || !allTasks || allTasks.length <= 1) {
     return logs
   }
   const ownerIdByLogId = resolveCanonicalTimeLogOwners(allTasks)

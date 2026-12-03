@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { useSetAtom, useAtomValue } from "jotai"
+import { atom, useSetAtom, useAtomValue } from "jotai"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
 import { TaskCheckbox } from "@/components/ui/custom/task-checkbox"
 import { Badge } from "@/components/ui/badge"
@@ -50,9 +50,11 @@ import {
 } from "@tasktrove/atoms/ui/pomodoro"
 import {
   toggleTaskSelectionAtom,
-  selectedTasksAtom,
-  selectedTaskIdAtom,
   hoveredTaskIdAtom,
+  taskByIdAtom,
+  isTaskSelectedAtom,
+  isTaskHoveredAtom,
+  isTaskCheckedAtom,
 } from "@tasktrove/atoms/ui/selection"
 import { addCommentAtom } from "@tasktrove/atoms/core/tasks"
 import { toast } from "@/lib/toast"
@@ -84,9 +86,10 @@ import { useTaskMultiSelectClick } from "@/hooks/use-task-multi-select"
 import { DeleteConfirmDialog } from "@/components/dialogs/delete-confirm-dialog"
 // Responsive width for metadata columns to ensure consistent alignment
 const METADATA_COLUMN_WIDTH = "w-auto sm:w-20 md:w-24"
+const EMPTY_TASKS_ATOM = atom<readonly Task[]>([])
 
 // Helper component for time estimation & logged time indicator button
-function TimeEstimationTrigger({
+const TimeEstimationTrigger = React.memo(function TimeEstimationTrigger({
   task,
   compact = false,
   className,
@@ -117,7 +120,7 @@ function TimeEstimationTrigger({
         : pomodoro.elapsedTime) / 1000
     : 0
 
-  const allTasks = useAtomValue(tasksAtom)
+  const allTasks = useAtomValue(task.recurring ? tasksAtom : EMPTY_TASKS_ATOM)
   const { estimation, ownEstimation, subtasksEstimation } = getEffectiveEstimation(task)
   const totalLoggedSeconds = getTaskLoggedSeconds(task, allTasks) + liveElapsedSeconds
   const hasEstimate = estimation > 0
@@ -174,7 +177,7 @@ function TimeEstimationTrigger({
       )}
     </span>
   )
-}
+})
 
 // Helper function to check if unified Pomodoro/Focus timer trigger should be shown for a task
 function shouldShowFocusTimer(taskId: TaskId, pomodoro: PomodoroTimerState) {
@@ -184,7 +187,13 @@ function shouldShowFocusTimer(taskId: TaskId, pomodoro: PomodoroTimerState) {
 }
 
 // Unified focus timer trigger button connected to pomodoroTimerAtom & task.timeLogs
-function FocusTimerTrigger({ task, className }: { task: Task; className?: string }) {
+const FocusTimerTrigger = React.memo(function FocusTimerTrigger({
+  task,
+  className,
+}: {
+  task: Task
+  className?: string
+}) {
   const { t } = useTranslation("task")
 
   const pomodoro = useAtomValue(pomodoroTimerAtom)
@@ -271,6 +280,10 @@ function FocusTimerTrigger({ task, className }: { task: Task; className?: string
     resetPomodoro()
   }
 
+  if (!shouldShowFocusTimer(task.id, pomodoro)) {
+    return null
+  }
+
   if (!isThisTaskActive) {
     return (
       <span
@@ -308,7 +321,7 @@ function FocusTimerTrigger({ task, className }: { task: Task; className?: string
       </span>
     </div>
   )
-}
+})
 
 interface TaskItemProps {
   taskId: TaskId
@@ -326,7 +339,7 @@ interface TaskItemProps {
   sortedTaskIds?: TaskId[] // Array of task IDs in display order for range selection
 }
 
-export function TaskItem({
+export const TaskItem = React.memo(function TaskItem({
   taskId,
   className,
   showProjectBadge = true,
@@ -350,15 +363,14 @@ export function TaskItem({
   const [showEstimationPicker, setShowEstimationPicker] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-  // Get task data from atoms - MUST be called before any conditional returns
-  const allTasks = useAtomValue(tasksAtom)
-  const selectedTasks = useAtomValue(selectedTasksAtom)
+  // Get task data from scoped per-task atoms - MUST be called before any conditional returns
+  const taskFromStore = useAtomValue(taskByIdAtom(taskId))
+  const isSelected = useAtomValue(isTaskSelectedAtom(taskId))
+  const isInSelection = useAtomValue(isTaskCheckedAtom(taskId))
+  const isHoveredAtom = useAtomValue(isTaskHoveredAtom(taskId))
   const allLabels = useAtomValue(labelsAtom)
   const getLabelsFromIds = useAtomValue(labelsFromIdsAtom)
   const allProjects = useAtomValue(projectsAtom)
-  const selectedTaskId = useAtomValue(selectedTaskIdAtom)
-  const hoveredTaskId = useAtomValue(hoveredTaskIdAtom)
-  const pomodoroTimer = useAtomValue(pomodoroTimerAtom)
   const settings = useAtomValue(settingsAtom)
 
   // Atom actions
@@ -378,7 +390,7 @@ export function TaskItem({
   const setShowQuickAdd = useSetAtom(showQuickAddAtom)
 
   // Find the task after getting all atoms
-  let task = allTasks.find((t: Task) => t.id === taskId)
+  let task = taskFromStore
 
   // Special handling for subtasks - if not found in main tasks atom but variant is subtask
   if (!task && variant === "subtask") {
@@ -406,9 +418,7 @@ export function TaskItem({
   }
 
   // Derived state from atoms
-  const isSelected = selectedTaskId === taskId
-  const isInSelection = selectedTasks.includes(taskId)
-  const shouldShowHoverHighlight = hoveredTaskId === taskId && !(isSelected || isInSelection)
+  const shouldShowHoverHighlight = isHoveredAtom && !(isSelected || isInSelection)
 
   // Context menu visibility with flicker prevention
   const { isMenuOpen: actionsMenuOpen, handleMenuOpenChange: handleActionsMenuChange } =
@@ -967,7 +977,7 @@ export function TaskItem({
                   <TimeEstimationTrigger task={task} compact={true} />
                 </TimeEstimationPopover>
 
-                {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
+                <FocusTimerTrigger task={task} />
 
                 {/* Actions Menu */}
                 {shouldShowActionsMenu && (
@@ -1036,7 +1046,7 @@ export function TaskItem({
             <TimeEstimationPopover taskId={task.id}>
               <TimeEstimationTrigger task={task} />
             </TimeEstimationPopover>
-            {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
+            <FocusTimerTrigger task={task} />
             {shouldShowActionsMenu && (
               <TaskActionsMenu
                 task={task}
@@ -1218,7 +1228,7 @@ export function TaskItem({
             <TimeEstimationPopover taskId={task.id}>
               <TimeEstimationTrigger task={task} />
             </TimeEstimationPopover>
-            {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
+            <FocusTimerTrigger task={task} />
             {shouldShowActionsMenu && (
               <TaskActionsMenu
                 task={task}
@@ -1635,7 +1645,7 @@ export function TaskItem({
               <TimeEstimationPopover taskId={task.id}>
                 <TimeEstimationTrigger task={task} />
               </TimeEstimationPopover>
-              {shouldShowFocusTimer(task.id, pomodoroTimer) && <FocusTimerTrigger task={task} />}
+              <FocusTimerTrigger task={task} />
               {shouldShowActionsMenu && (
                 <TaskActionsMenu
                   task={task}
@@ -2002,4 +2012,4 @@ export function TaskItem({
       </div>
     </MaterialCard>
   )
-}
+})

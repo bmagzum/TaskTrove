@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useEffect, useRef } from "react"
+import React, { useState, useCallback, useEffect, useRef, useMemo } from "react"
 import { useSetAtom, useAtomValue } from "jotai"
 import { useTranslation } from "@tasktrove/i18n"
 import {
@@ -50,7 +50,7 @@ import { log } from "@/lib/utils/logger"
 import { labelsAtom, settingsAtom, tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import { addLabelAndWaitForRealIdAtom } from "@tasktrove/atoms/core/labels"
 import type { Task, TaskTimeLog } from "@tasktrove/types/core"
-import type { LabelId } from "@tasktrove/types/id"
+import type { LabelId, TaskId } from "@tasktrove/types/id"
 import { toast } from "@/lib/toast"
 import {
   buildDeleteTimeLogRequest,
@@ -175,29 +175,28 @@ function formatTimeLogDateLabel(dateStr: string): string {
   return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
-function TaskPanelContent({
+const TaskLoggedTimeSection = React.memo(function TaskLoggedTimeSection({
   task,
-  className = "",
-  onAddComment,
-  onAddLabel,
-  onRemoveLabel,
-  getTaskProject,
-  markdownEnabled,
-}: TaskPanelContentProps) {
-  const isMobile = useIsMobile()
-  const { t } = useTranslation("task")
+  use24HourTime,
+  openNewTrigger,
+}: {
+  task: Task
+  use24HourTime: boolean
+  openNewTrigger: number
+}) {
   const updateTask = useSetAtom(updateTaskAtom)
-  const settings = useAtomValue(settingsAtom)
   const allTasks = useAtomValue(tasksAtom)
   const pomodoro = useAtomValue(pomodoroTimerAtom)
-  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
   const [manualTimeLogOpen, setManualTimeLogOpen] = useState(false)
   const [editingTimeLog, setEditingTimeLog] = useState<TaskTimeLog | null>(null)
   const [liveNow, setLiveNow] = useState(() => Date.now())
-  const [isUploadingImage, setIsUploadingImage] = useState(false)
-  const [isNotesDragOver, setIsNotesDragOver] = useState(false)
-  const [previewImage, setPreviewImage] = useState<{ src: string; alt: string } | null>(null)
-  const imageInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (openNewTrigger > 0) {
+      setEditingTimeLog(null)
+      setManualTimeLogOpen(true)
+    }
+  }, [openNewTrigger])
 
   const isActiveTimerForTask =
     pomodoro.taskId === task.id &&
@@ -216,27 +215,177 @@ function TaskPanelContent({
         : pomodoro.elapsedTime) / 1000
     : 0
 
-  const estimationProgress = getTaskEstimationProgress(task, activeTimerElapsedSeconds, allTasks)
+  const estimationProgress = useMemo(
+    () => getTaskEstimationProgress(task, activeTimerElapsedSeconds, allTasks),
+    [task, activeTimerElapsedSeconds, allTasks],
+  )
 
-  const sortedTimeLogs = [...getTaskScopedTimeLogs(task, allTasks)].sort((a, b) => {
-    if (a.date !== b.date) return b.date.localeCompare(a.date)
-    return b.startTime.localeCompare(a.startTime)
-  })
+  const sortedTimeLogs = useMemo(
+    () =>
+      [...getTaskScopedTimeLogs(task, allTasks)].sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date)
+        return b.startTime.localeCompare(a.startTime)
+      }),
+    [task, allTasks],
+  )
 
-  const handleOpenNewTimeLog = () => {
-    setEditingTimeLog(null)
-    setManualTimeLogOpen(true)
-  }
-
-  const handleEditTimeLog = (entry: TaskTimeLog) => {
+  const handleEditTimeLog = useCallback((entry: TaskTimeLog) => {
     setEditingTimeLog(entry)
     setManualTimeLogOpen(true)
-  }
+  }, [])
 
-  const handleDeleteTimeLog = (entry: TaskTimeLog) => {
-    void updateTask({ updateRequest: buildDeleteTimeLogRequest(task, entry.id) })
-    toast.success("Removed logged time entry")
-  }
+  const handleDeleteTimeLog = useCallback(
+    (entry: TaskTimeLog) => {
+      void updateTask({ updateRequest: buildDeleteTimeLogRequest(task, entry.id) })
+      toast.success("Removed logged time entry")
+    },
+    [task, updateTask],
+  )
+
+  return (
+    <>
+      {(sortedTimeLogs.length > 0 || estimationProgress.hasEstimate) && (
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm text-foreground font-bold">Logged Time</h3>
+            {estimationProgress.hasEstimate ? (
+              <span className="text-xs font-medium text-foreground">
+                {formatDurationSummary(estimationProgress.totalSeconds)} /{" "}
+                {formatDurationSummary(estimationProgress.estimatedSeconds)}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {formatDurationSummary(estimationProgress.totalSeconds)} total
+              </span>
+            )}
+          </div>
+
+          {estimationProgress.hasEstimate && (
+            <div className="space-y-1">
+              <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    "h-full transition-all duration-300",
+                    estimationProgress.isOverEstimate
+                      ? "bg-amber-500"
+                      : estimationProgress.remainingSeconds === 0
+                        ? "bg-emerald-500"
+                        : "bg-primary",
+                  )}
+                  style={{ width: `${estimationProgress.percent}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{estimationProgress.percent}% of estimate</span>
+                <span
+                  className={cn(
+                    "font-medium",
+                    estimationProgress.isOverEstimate
+                      ? "text-amber-600 dark:text-amber-400"
+                      : estimationProgress.remainingSeconds === 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  {estimationProgress.isOverEstimate
+                    ? `+${formatDurationSummary(estimationProgress.overSeconds)} over`
+                    : estimationProgress.remainingSeconds === 0
+                      ? "Estimate met"
+                      : `${formatDurationSummary(estimationProgress.remainingSeconds)} remaining`}
+                </span>
+              </div>
+              {estimationProgress.subtasksEstimatedSeconds > 0 && (
+                <div className="text-[11px] text-muted-foreground">
+                  {estimationProgress.ownEstimatedSeconds > 0
+                    ? `Includes ${formatDurationSummary(estimationProgress.ownEstimatedSeconds)} task + ${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)} subtasks`
+                    : `From subtasks (${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)})`}
+                </div>
+              )}
+            </div>
+          )}
+
+          {sortedTimeLogs.length > 0 && (
+            <div className="space-y-1.5">
+              {sortedTimeLogs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs"
+                >
+                  <div className="min-w-0 truncate text-foreground">
+                    <span className="font-medium">{formatTimeLogDateLabel(entry.date)}, </span>
+                    <span>{formatTimeSpan(entry.startTime, entry.endTime, use24HourTime)}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({formatLoggedDuration(entry.durationSeconds)})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                      onClick={() => handleEditTimeLog(entry)}
+                      aria-label="Edit logged time"
+                      title="Edit logged time"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
+                      onClick={() => handleDeleteTimeLog(entry)}
+                      aria-label="Delete logged time"
+                      title="Delete logged time"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <ManualTimeLogDialog
+        open={manualTimeLogOpen}
+        onOpenChange={(nextOpen) => {
+          setManualTimeLogOpen(nextOpen)
+          if (!nextOpen) setEditingTimeLog(null)
+        }}
+        defaultTaskId={task.id}
+        editingLog={editingTimeLog}
+      />
+    </>
+  )
+})
+
+const TaskPanelContent = React.memo(function TaskPanelContent({
+  task,
+  className = "",
+  onAddComment,
+  onAddLabel,
+  onRemoveLabel,
+  getTaskProject,
+  markdownEnabled,
+}: TaskPanelContentProps) {
+  const isMobile = useIsMobile()
+  const { t } = useTranslation("task")
+  const updateTask = useSetAtom(updateTaskAtom)
+  const settings = useAtomValue(settingsAtom)
+  const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
+  const [openNewTimeLogCounter, setOpenNewTimeLogCounter] = useState(0)
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [isNotesDragOver, setIsNotesDragOver] = useState(false)
+  const [previewImage, setPreviewImage] = useState<{ src: string; alt: string } | null>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+
+  const handleOpenNewTimeLog = useCallback(() => {
+    setOpenNewTimeLogCounter((count) => count + 1)
+  }, [])
 
   const handleUploadNotesImages = useCallback(
     async (files: File[], currentDraftText?: string) => {
@@ -378,121 +527,11 @@ function TaskPanelContent({
         </div>
       </div>
 
-      {/* Logged Time & Estimation Progress */}
-      {(sortedTimeLogs.length > 0 || estimationProgress.hasEstimate) && (
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm text-foreground font-bold">Logged Time</h3>
-            {estimationProgress.hasEstimate ? (
-              <span className="text-xs font-medium text-foreground">
-                {formatDurationSummary(estimationProgress.totalSeconds)} /{" "}
-                {formatDurationSummary(estimationProgress.estimatedSeconds)}
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                {formatDurationSummary(estimationProgress.totalSeconds)} total
-              </span>
-            )}
-          </div>
-
-          {estimationProgress.hasEstimate && (
-            <div className="space-y-1">
-              <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                <div
-                  className={cn(
-                    "h-full transition-all duration-300",
-                    estimationProgress.isOverEstimate
-                      ? "bg-amber-500"
-                      : estimationProgress.remainingSeconds === 0
-                        ? "bg-emerald-500"
-                        : "bg-primary",
-                  )}
-                  style={{ width: `${estimationProgress.percent}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{estimationProgress.percent}% of estimate</span>
-                <span
-                  className={cn(
-                    "font-medium",
-                    estimationProgress.isOverEstimate
-                      ? "text-amber-600 dark:text-amber-400"
-                      : estimationProgress.remainingSeconds === 0
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {estimationProgress.isOverEstimate
-                    ? `+${formatDurationSummary(estimationProgress.overSeconds)} over`
-                    : estimationProgress.remainingSeconds === 0
-                      ? "Estimate met"
-                      : `${formatDurationSummary(estimationProgress.remainingSeconds)} remaining`}
-                </span>
-              </div>
-              {estimationProgress.subtasksEstimatedSeconds > 0 && (
-                <div className="text-[11px] text-muted-foreground">
-                  {estimationProgress.ownEstimatedSeconds > 0
-                    ? `Includes ${formatDurationSummary(estimationProgress.ownEstimatedSeconds)} task + ${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)} subtasks`
-                    : `From subtasks (${formatDurationSummary(estimationProgress.subtasksEstimatedSeconds)})`}
-                </div>
-              )}
-            </div>
-          )}
-
-          {sortedTimeLogs.length > 0 && (
-            <div className="space-y-1.5">
-              {sortedTimeLogs.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs"
-                >
-                  <div className="min-w-0 truncate text-foreground">
-                    <span className="font-medium">{formatTimeLogDateLabel(entry.date)}, </span>
-                    <span>{formatTimeSpan(entry.startTime, entry.endTime, use24HourTime)}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      ({formatLoggedDuration(entry.durationSeconds)})
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
-                      onClick={() => handleEditTimeLog(entry)}
-                      aria-label="Edit logged time"
-                      title="Edit logged time"
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer"
-                      onClick={() => handleDeleteTimeLog(entry)}
-                      aria-label="Delete logged time"
-                      title="Delete logged time"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <ManualTimeLogDialog
-        open={manualTimeLogOpen}
-        onOpenChange={(nextOpen) => {
-          setManualTimeLogOpen(nextOpen)
-          if (!nextOpen) setEditingTimeLog(null)
-        }}
-        defaultTaskId={task.id}
-        editingLog={editingTimeLog}
+      {/* Logged Time & Estimation Progress (isolated so 1s timer ticks don't re-render Notes/Subtasks) */}
+      <TaskLoggedTimeSection
+        task={task}
+        use24HourTime={use24HourTime}
+        openNewTrigger={openNewTimeLogCounter}
       />
 
       {/* Description Section (plain compact text) */}
@@ -685,7 +724,7 @@ function TaskPanelContent({
       )}
     </div>
   )
-}
+})
 
 interface TaskSidePanelProps {
   isOpen: boolean
@@ -732,21 +771,57 @@ export function TaskSidePanel({ isOpen, onClose, variant = "overlay" }: TaskSide
     }
   }, [isOpen])
 
-  // Auto-save with debouncing
-  const debouncedSave = useDebouncedCallback((updates: Partial<Task>) => {
-    if (!task) return
-    log.debug({ module: "tasks", taskId: task.id, updates }, "Auto-saving task updates")
-    updateTask({ updateRequest: { id: task.id, ...updates } })
+  // Auto-save with per-taskId patch coalescing and flush on task switch / unmount
+  const pendingSaveRef = useRef<{
+    taskId: TaskId
+    updates: Partial<Task>
+  } | null>(null)
+
+  const flushPendingSave = useCallback(() => {
+    const pending = pendingSaveRef.current
+    if (!pending) return
+    pendingSaveRef.current = null
+    log.debug(
+      { module: "tasks", taskId: pending.taskId, updates: pending.updates },
+      "Auto-saving task updates",
+    )
+    void updateTask({ updateRequest: { id: pending.taskId, ...pending.updates } })
     setIsAutoSaving(false)
-  }, 500)
+  }, [updateTask])
+
+  const debouncedFlush = useDebouncedCallback(flushPendingSave, 500)
 
   const autoSave = useCallback(
     (updates: Partial<Task>) => {
+      if (!task) return
+      if (pendingSaveRef.current && pendingSaveRef.current.taskId !== task.id) {
+        flushPendingSave()
+      }
       setIsAutoSaving(true)
-      debouncedSave(updates)
+      const existing = pendingSaveRef.current
+      pendingSaveRef.current = {
+        taskId: task.id,
+        updates: {
+          ...(existing?.updates ?? {}),
+          ...updates,
+        },
+      }
+      debouncedFlush()
     },
-    [debouncedSave],
+    [task, flushPendingSave, debouncedFlush],
   )
+
+  useEffect(() => {
+    if (pendingSaveRef.current && pendingSaveRef.current.taskId !== task?.id) {
+      flushPendingSave()
+    }
+  }, [task?.id, flushPendingSave])
+
+  useEffect(() => {
+    return () => {
+      flushPendingSave()
+    }
+  }, [flushPendingSave])
 
   // Get project information for this task
   const getTaskProject = useCallback(() => {

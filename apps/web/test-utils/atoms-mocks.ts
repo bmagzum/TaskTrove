@@ -10,7 +10,7 @@
  */
 
 import { vi } from "vitest"
-import { atom } from "jotai"
+import { atom, type Atom } from "jotai"
 import { SIDEBAR_WIDTH_PX_DEFAULT } from "@tasktrove/constants"
 
 // Helper to create mock atoms with proper jotai structure
@@ -20,6 +20,8 @@ const createMockAtom = (name: string, initialValue: unknown = undefined) => {
   mockAtom.debugLabel = name
   return mockAtom
 }
+
+const mockBaseTasksAtom = createMockAtom("tasksAtom", [])
 
 /**
  * Mock @tasktrove/atoms/ui/focus-timer
@@ -212,19 +214,78 @@ vi.mock("@tasktrove/atoms/ui/views", () => {
 /**
  * Mock @tasktrove/atoms/ui/selection
  */
-vi.mock("@tasktrove/atoms/ui/selection", () => ({
-  selectedTaskIdAtom: createMockAtom("selectedTaskIdAtom"),
-  selectedTasksAtom: createMockAtom("selectedTasksAtom", []),
-  selectedTaskAtom: createMockAtom("selectedTaskAtom"),
-  hoveredTaskIdAtom: createMockAtom("hoveredTaskIdAtom"),
-  selectedTaskRouteContextAtom: createMockAtom("selectedTaskRouteContextAtom"),
-  setSelectedTaskIdAtom: createMockAtom("setSelectedTaskIdAtom"),
-  lastSelectedTaskAtom: createMockAtom("lastSelectedTaskAtom"),
-  selectRangeAtom: createMockAtom("selectRangeAtom"),
-  toggleTaskSelectionAtom: createMockAtom("toggleTaskSelectionAtom"),
-  clearSelectedTasksAtom: createMockAtom("clearSelectedTasksAtom"),
-  multiSelectDraggingAtom: createMockAtom("multiSelectDraggingAtom", false),
-}))
+vi.mock("@tasktrove/atoms/ui/selection", () => {
+  const selectedTaskIdAtom = createMockAtom("selectedTaskIdAtom")
+  const selectedTasksAtom = createMockAtom("selectedTasksAtom", [])
+  const hoveredTaskIdAtom = createMockAtom("hoveredTaskIdAtom")
+
+  const taskByIdCache = new Map<string, Atom<unknown>>()
+  const isTaskSelectedCache = new Map<string, Atom<unknown>>()
+  const isTaskHoveredCache = new Map<string, Atom<unknown>>()
+  const isTaskCheckedCache = new Map<string, Atom<unknown>>()
+
+  const getCached = (
+    cache: Map<string, Atom<unknown>>,
+    key: string,
+    factory: () => Atom<unknown>,
+  ): Atom<unknown> => {
+    let entry = cache.get(key)
+    if (!entry) {
+      entry = factory()
+      cache.set(key, entry)
+    }
+    return entry
+  }
+
+  return {
+    selectedTaskIdAtom,
+    selectedTasksAtom,
+    selectedTaskAtom: createMockAtom("selectedTaskAtom"),
+    hoveredTaskIdAtom,
+    selectedTaskRouteContextAtom: createMockAtom("selectedTaskRouteContextAtom"),
+    setSelectedTaskIdAtom: createMockAtom("setSelectedTaskIdAtom"),
+    lastSelectedTaskAtom: createMockAtom("lastSelectedTaskAtom"),
+    selectRangeAtom: createMockAtom("selectRangeAtom"),
+    toggleTaskSelectionAtom: createMockAtom("toggleTaskSelectionAtom"),
+    clearSelectedTasksAtom: createMockAtom("clearSelectedTasksAtom"),
+    multiSelectDraggingAtom: createMockAtom("multiSelectDraggingAtom", false),
+    taskByIdAtom: (taskId: string) =>
+      getCached(taskByIdCache, taskId, () => {
+        const derived = atom((get) => {
+          const tasks = get(mockBaseTasksAtom)
+          return Array.isArray(tasks)
+            ? tasks.find(
+                (t): t is { id: string } =>
+                  typeof t === "object" && t !== null && "id" in t && t.id === taskId,
+              )
+            : undefined
+        })
+        derived.toString = () => `taskByIdAtom:${taskId}`
+        return derived
+      }),
+    isTaskSelectedAtom: (taskId: string) =>
+      getCached(isTaskSelectedCache, taskId, () => {
+        const derived = atom((get) => get(selectedTaskIdAtom) === taskId)
+        derived.toString = () => `isTaskSelectedAtom:${taskId}`
+        return derived
+      }),
+    isTaskHoveredAtom: (taskId: string) =>
+      getCached(isTaskHoveredCache, taskId, () => {
+        const derived = atom((get) => get(hoveredTaskIdAtom) === taskId)
+        derived.toString = () => `isTaskHoveredAtom:${taskId}`
+        return derived
+      }),
+    isTaskCheckedAtom: (taskId: string) =>
+      getCached(isTaskCheckedCache, taskId, () => {
+        const derived = atom((get) => {
+          const selected = get(selectedTasksAtom)
+          return Array.isArray(selected) && selected.includes(taskId)
+        })
+        derived.toString = () => `isTaskCheckedAtom:${taskId}`
+        return derived
+      }),
+  }
+})
 
 /**
  * Mock @tasktrove/atoms/ui/drag
@@ -278,7 +339,7 @@ vi.mock("@tasktrove/atoms/ui/keyboard-context", () => ({
  * Mock @tasktrove/atoms/data/base/atoms
  */
 vi.mock("@tasktrove/atoms/data/base/atoms", () => ({
-  tasksAtom: createMockAtom("tasksAtom", []),
+  tasksAtom: mockBaseTasksAtom,
   projectsAtom: createMockAtom("projectsAtom", []),
   labelsAtom: createMockAtom("labelsAtom", []),
   settingsAtom: createMockAtom("settingsAtom", {
@@ -464,17 +525,43 @@ vi.mock("@tasktrove/atoms/ui/app-refresh", () => ({
 /**
  * Mock @tasktrove/atoms/ui/pomodoro
  */
-vi.mock("@tasktrove/atoms/ui/pomodoro", () => ({
-  pomodoroSettingsAtom: createMockAtom("pomodoroSettingsAtom"),
-  pomodoroStatusAtom: createMockAtom("pomodoroStatusAtom"),
-  pomodoroTimerAtom: createMockAtom("pomodoroTimerAtom"),
-  pausePomodoroAtom: createMockAtom("pausePomodoroAtom"),
-  resumePomodoroAtom: createMockAtom("resumePomodoroAtom"),
-  switchPomodoroModeAtom: createMockAtom("switchPomodoroModeAtom"),
-  resetPomodoroAtom: createMockAtom("resetPomodoroAtom"),
-  completePomodoroSessionAtom: createMockAtom("completePomodoroSessionAtom"),
-  updatePomodoroSettingsAtom: createMockAtom("updatePomodoroSettingsAtom"),
-}))
+vi.mock("@tasktrove/atoms/ui/pomodoro", () => {
+  const pomodoroTimerAtom = createMockAtom("pomodoroTimerAtom")
+  const isTaskTimerActiveCache = new Map<string, Atom<unknown>>()
+  return {
+    pomodoroSettingsAtom: createMockAtom("pomodoroSettingsAtom"),
+    pomodoroStatusAtom: createMockAtom("pomodoroStatusAtom"),
+    pomodoroTimerAtom,
+    isTaskTimerActiveAtom: (taskId: string) => {
+      let entry = isTaskTimerActiveCache.get(taskId)
+      if (!entry) {
+        entry = atom((get) => {
+          const state = get(pomodoroTimerAtom)
+          if (typeof state !== "object" || state === null) return false
+          const record: {
+            taskId?: unknown
+            sessionType?: unknown
+            isRunning?: unknown
+            elapsedTime?: unknown
+          } = state
+          const isLoggable = record.sessionType === "work" || record.sessionType === "stopwatch"
+          const elapsed = typeof record.elapsedTime === "number" ? record.elapsedTime : 0
+          return Boolean(
+            record.taskId === taskId && isLoggable && (record.isRunning === true || elapsed > 0),
+          )
+        })
+        isTaskTimerActiveCache.set(taskId, entry)
+      }
+      return entry
+    },
+    pausePomodoroAtom: createMockAtom("pausePomodoroAtom"),
+    resumePomodoroAtom: createMockAtom("resumePomodoroAtom"),
+    switchPomodoroModeAtom: createMockAtom("switchPomodoroModeAtom"),
+    resetPomodoroAtom: createMockAtom("resetPomodoroAtom"),
+    completePomodoroSessionAtom: createMockAtom("completePomodoroSessionAtom"),
+    updatePomodoroSettingsAtom: createMockAtom("updatePomodoroSettingsAtom"),
+  }
+})
 
 /**
  * Mock @tasktrove/atoms/ui/settings

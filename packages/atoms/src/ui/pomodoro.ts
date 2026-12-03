@@ -1,4 +1,5 @@
 import { atom } from "jotai";
+import { atomFamily } from "jotai/utils";
 import type { Task } from "@tasktrove/types/core";
 import type { TaskId } from "@tasktrove/types/id";
 import {
@@ -153,6 +154,22 @@ export const isTimerRunningAtom = atom<boolean>((get) => {
   return get(pomodoroTimerAtom).isRunning;
 });
 isTimerRunningAtom.debugLabel = "isTimerRunningAtom";
+
+/**
+ * Per-task boolean selector for whether this task has an active (running or paused) loggable timer.
+ */
+export const isTaskTimerActiveAtom = atomFamily((taskId: TaskId) =>
+  atom((get) => {
+    const state = get(pomodoroTimerAtom);
+    const isLoggable =
+      state.sessionType === "work" || state.sessionType === "stopwatch";
+    return (
+      state.taskId === taskId &&
+      isLoggable &&
+      (state.isRunning || state.elapsedTime > 0)
+    );
+  }),
+);
 
 /**
  * Get current task being worked on

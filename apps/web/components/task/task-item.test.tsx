@@ -40,11 +40,15 @@ const mockStopFocusTimer = vi.fn()
 // Mock Jotai hooks but use real atoms and store
 vi.mock("jotai", async () => {
   const actual = await vi.importActual<typeof import("jotai")>("jotai")
+  const readMockAtomValue = vi.fn()
   return {
     ...actual,
-    useAtomValue: vi.fn(),
+    useAtomValue: readMockAtomValue,
     useSetAtom: vi.fn(),
     useAtom: vi.fn(),
+    useStore: () => ({
+      get: (atomArg: unknown) => readMockAtomValue(atomArg),
+    }),
   }
 })
 
@@ -831,6 +835,20 @@ describe("TaskItem", () => {
 
     vi.mocked(useAtomValue).mockImplementation((atom: unknown) => {
       const atomString = hasToString(atom) ? atom.toString?.() : undefined
+      if (atomString?.includes("taskByIdAtom:")) {
+        const id = atomString.split("taskByIdAtom:")[1]
+        return Array.from(taskRegistry.values()).find((t) => t.id === id)
+      }
+      if (atomString?.includes("isTaskSelectedAtom:")) {
+        const id = atomString.split("isTaskSelectedAtom:")[1]
+        return mockSelectedTaskId === id
+      }
+      if (atomString?.includes("isTaskHoveredAtom:")) {
+        return false
+      }
+      if (atomString?.includes("isTaskCheckedAtom:")) {
+        return false
+      }
       if (atomString?.includes("tasksAtom")) {
         // Return all tasks from the registry as an array
         return Array.from(taskRegistry.values())
@@ -982,6 +1000,20 @@ describe("TaskItem", () => {
       const { useAtomValue } = await import("jotai")
       vi.mocked(useAtomValue).mockImplementation((atom: unknown) => {
         const atomString = hasToString(atom) ? atom.toString?.() : undefined
+        if (atomString?.includes("taskByIdAtom:")) {
+          const id = atomString.split("taskByIdAtom:")[1]
+          return Array.from(taskRegistry.values()).find((t) => t.id === id)
+        }
+        if (atomString?.includes("isTaskSelectedAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskHoveredAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskCheckedAtom:")) {
+          const id = atomString.split("isTaskCheckedAtom:")[1]
+          return id === mockTask.id
+        }
         if (atomString?.includes("tasksAtom")) {
           return Array.from(taskRegistry.values()) // Use registry
         }
@@ -1097,6 +1129,19 @@ describe("TaskItem", () => {
       const { useAtomValue } = await import("jotai")
       vi.mocked(useAtomValue).mockImplementation((atom: unknown) => {
         const atomString = hasToString(atom) ? atom.toString?.() : undefined
+        if (atomString?.includes("taskByIdAtom:")) {
+          const id = atomString.split("taskByIdAtom:")[1]
+          return Array.from(taskRegistry.values()).find((t) => t.id === id) ?? mockTask
+        }
+        if (atomString?.includes("isTaskSelectedAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskHoveredAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskCheckedAtom:")) {
+          return false
+        }
         if (atomString?.includes("tasksAtom")) {
           return [mockTask]
         }
@@ -3465,6 +3510,19 @@ describe("TaskItem", () => {
 
       vi.mocked(useAtomValue).mockImplementation((atom: unknown) => {
         const atomString = hasToString(atom) ? atom.toString?.() : undefined
+        if (atomString?.includes("taskByIdAtom:")) {
+          const id = atomString.split("taskByIdAtom:")[1]
+          return Array.from(taskRegistry.values()).find((t) => t.id === id)
+        }
+        if (atomString?.includes("isTaskSelectedAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskHoveredAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskCheckedAtom:")) {
+          return false
+        }
         if (atomString?.includes("tasksAtom")) {
           // Return all tasks from the registry as an array
           return Array.from(taskRegistry.values())
@@ -3666,6 +3724,19 @@ describe("TaskItem", () => {
 
       vi.mocked(useAtomValue).mockImplementation((atom: unknown) => {
         const atomString = hasToString(atom) ? atom.toString?.() : undefined
+        if (atomString?.includes("taskByIdAtom:")) {
+          const id = atomString.split("taskByIdAtom:")[1]
+          return Array.from(taskRegistry.values()).find((t) => t.id === id)
+        }
+        if (atomString?.includes("isTaskSelectedAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskHoveredAtom:")) {
+          return false
+        }
+        if (atomString?.includes("isTaskCheckedAtom:")) {
+          return false
+        }
         if (atomString?.includes("tasksAtom")) {
           return Array.from(taskRegistry.values())
         }

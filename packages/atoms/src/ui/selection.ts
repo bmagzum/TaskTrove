@@ -1,4 +1,5 @@
 import { atom } from "jotai";
+import { atomFamily, selectAtom } from "jotai/utils";
 import { tasksAtom } from "@tasktrove/atoms/data/base/atoms";
 import { resetSidePanelStateAtom } from "@tasktrove/atoms/ui/views";
 import { currentRouteContextAtom } from "@tasktrove/atoms/ui/navigation";
@@ -66,6 +67,44 @@ export const selectedTaskAtom = atom<Task | null>((get) => {
   return tasks.find((task: Task) => task.id === selectedId) || null;
 });
 selectedTaskAtom.debugLabel = "selectedTaskAtom";
+
+/**
+ * Per-task derived selector atom (scoped so editing task A does not notify task B).
+ */
+export const taskByIdAtom = atomFamily((taskId: TaskId) => {
+  const derived = selectAtom(tasksAtom, (tasks) =>
+    tasks.find((task: Task) => task.id === taskId),
+  );
+  derived.debugLabel = `taskByIdAtom:${taskId}`;
+  return derived;
+});
+
+/**
+ * Per-task boolean selector for whether the task is open in the side panel.
+ */
+export const isTaskSelectedAtom = atomFamily((taskId: TaskId) => {
+  const derived = atom((get) => get(selectedTaskIdAtom) === taskId);
+  derived.debugLabel = `isTaskSelectedAtom:${taskId}`;
+  return derived;
+});
+
+/**
+ * Per-task boolean selector for whether the task row is currently hovered.
+ */
+export const isTaskHoveredAtom = atomFamily((taskId: TaskId) => {
+  const derived = atom((get) => get(hoveredTaskIdAtom) === taskId);
+  derived.debugLabel = `isTaskHoveredAtom:${taskId}`;
+  return derived;
+});
+
+/**
+ * Per-task boolean selector for whether the task is checked in bulk selection.
+ */
+export const isTaskCheckedAtom = atomFamily((taskId: TaskId) => {
+  const derived = atom((get) => get(selectedTasksAtom).includes(taskId));
+  derived.debugLabel = `isTaskCheckedAtom:${taskId}`;
+  return derived;
+});
 
 /**
  * Selected Tasks - Array of task IDs selected for bulk operations
