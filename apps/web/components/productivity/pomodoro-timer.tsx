@@ -98,7 +98,9 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
   const lastSyncedPropTaskIdRef = useRef<string | undefined>(undefined)
 
   const activeTaskId = state.taskId ?? null
-  const linkedTask = activeTaskId ? taskById.get(activeTaskId) : undefined
+  const linkedTask = activeTaskId
+    ? (taskById.get(activeTaskId) ?? allTasks.find((t) => t.id === activeTaskId))
+    : undefined
   const isStopwatch = state.sessionType === "stopwatch"
   const isLoggableMode = state.sessionType === "work" || isStopwatch
 
@@ -368,16 +370,22 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
       )}
 
       {/* Task Selector */}
-      <div className="space-y-2">
+      <div className="w-full min-w-0 space-y-2">
         <Select value={activeTaskId ?? "__none__"} onValueChange={handleSelectTask}>
-          <SelectTrigger className="h-8 text-xs bg-muted/40" aria-label="Select task for timer">
-            <SelectValue placeholder="Select a task..." />
+          <SelectTrigger
+            className="h-8 w-full max-w-full min-w-0 overflow-hidden text-xs bg-muted/40"
+            aria-label="Select task for timer"
+            title={linkedTask?.title}
+          >
+            <span className="block min-w-0 flex-1 truncate text-left">
+              <SelectValue placeholder="Select a task..." />
+            </span>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-full">
             <SelectItem value="__none__">No task selected</SelectItem>
             {selectableTasks.map((t) => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.title}
+              <SelectItem key={t.id} value={t.id} className="min-w-0" title={t.title}>
+                <span className="block min-w-0 truncate">{t.title}</span>
               </SelectItem>
             ))}
           </SelectContent>
