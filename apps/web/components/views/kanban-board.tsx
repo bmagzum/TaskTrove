@@ -12,15 +12,6 @@ interface KanbanBoardProps {
 }
 
 export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBoardProps) {
-  // Calculate responsive column classes based on number of columns
-  const getColumnClasses = () => {
-    const columnCount = project?.sections.length || 0
-    if (columnCount === 0) return "w-full h-full my-1"
-    if (columnCount === 1) return "w-full h-full my-1"
-    // For 5+ columns, use flex with min-width
-    return "w-full h-full my-1 sm:flex-1 sm:min-w-80"
-  }
-
   return (
     <TaskViewSidePanelLayout
       contentWrapperClassName="flex flex-col h-full min-h-0 overflow-hidden"
@@ -46,7 +37,7 @@ export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBo
                 sectionId={section.id}
                 projectId={project.id}
                 droppableId={`kanban-${project.id}-section-${index}`}
-                wrapperClassName={`${getColumnClasses()} flex min-w-60 flex-col rounded-lg border bg-muted dark:bg-background flex-1 h-full min-h-0 overflow-hidden [contain:layout_style]`}
+                wrapperClassName="w-full sm:w-[280px] sm:shrink-0 h-full my-1 flex flex-col rounded-lg border bg-muted dark:bg-background min-h-0 overflow-hidden [contain:layout_style]"
               />
             ))}
           </div>

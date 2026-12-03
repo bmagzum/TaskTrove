@@ -16,6 +16,23 @@ vi.mock("@tasktrove/atoms/data/base/atoms", async (importOriginal) => {
   }
 })
 
+vi.mock("@tasktrove/atoms/core/projects", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tasktrove/atoms/core/projects")>()
+  const { projectsAtom: mockedProjectsAtom } = await import("@tasktrove/atoms/data/base/atoms")
+  return {
+    ...actual,
+    projectAtoms: {
+      ...actual.projectAtoms,
+      derived: {
+        ...actual.projectAtoms.derived,
+        projectById: atom(
+          (get) => (id: string) => get(mockedProjectsAtom).find((p) => p.id === id),
+        ),
+      },
+    },
+  }
+})
+
 vi.mock("@/components/task/selection-toolbar", () => ({
   SelectionToolbar: () => null,
 }))
@@ -156,5 +173,40 @@ describe("Kanban resize, containment, and memoization performance", () => {
     // Kanban column wrapper must include CSS layout/style containment
     const containedColumn = container.querySelector('[class*="contain:layout_style"]')
     expect(containedColumn).not.toBeNull()
+  })
+
+  it("uses fixed compact column width (280px) instead of stretching columns with flex-1", () => {
+    const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174012")
+    const sectionA = createGroupId("123e4567-e89b-12d3-a456-426614174022")
+    const sectionB = createGroupId("123e4567-e89b-12d3-a456-426614174023")
+    const project: Project = {
+      id: projectId,
+      name: "Compact Columns",
+      color: "#000000",
+      sections: [
+        { id: sectionA, type: "section", name: "To Do", color: "#000000", items: [] },
+        { id: sectionB, type: "section", name: "Doing", color: "#000000", items: [] },
+      ],
+    }
+
+    const store = createStore()
+    store.set(projectsAtom, [project])
+
+    const { container } = render(
+      <Provider store={store}>
+        <KanbanBoard project={project} />
+      </Provider>,
+    )
+
+    const columns = container.querySelectorAll(
+      '[class*="contain:layout_style"][class*="rounded-lg"]',
+    )
+    expect(columns).toHaveLength(2)
+    for (const column of columns) {
+      const cls = column.getAttribute("class") ?? ""
+      expect(cls).toContain("sm:w-[280px]")
+      expect(cls).toContain("sm:shrink-0")
+      expect(cls).not.toContain("flex-1")
+    }
   })
 })
