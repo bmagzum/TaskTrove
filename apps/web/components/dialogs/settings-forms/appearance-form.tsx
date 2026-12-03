@@ -17,7 +17,7 @@ import { useTranslation } from "@tasktrove/i18n"
 import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { updateSettingsAtom } from "@tasktrove/atoms/core/settings"
 import { globalViewOptionsAtom, updateGlobalViewOptionsAtom } from "@tasktrove/atoms/ui/views"
-import type { WeekStartsOn } from "@tasktrove/types/settings"
+import { normalizeWeekStartsOn } from "@/lib/calendar/weekdays"
 import { Sparkles, Moon, Sun, Clock4 } from "lucide-react"
 import { toast } from "@/lib/toast"
 
@@ -47,7 +47,7 @@ export function AppearanceForm() {
   )
 
   const WEEK_START_OPTIONS = [
-    { value: "unset", label: t("appearance.ui.weekStart.default", "Sunday (default)") },
+    { value: "0", label: t("appearance.ui.weekStart.default", "Sunday (default)") },
     { value: "1", label: t("appearance.ui.weekStart.monday", "Monday") },
     { value: "2", label: t("appearance.ui.weekStart.tuesday", "Tuesday") },
     { value: "3", label: t("appearance.ui.weekStart.wednesday", "Wednesday") },
@@ -56,29 +56,16 @@ export function AppearanceForm() {
     { value: "6", label: t("appearance.ui.weekStart.saturday", "Saturday") },
   ]
 
-  const isValidWeekStartsOn = (value: number): value is WeekStartsOn => {
-    return [0, 1, 2, 3, 4, 5, 6].includes(value)
-  }
-
-  const weekStartsOnValue =
-    settings.uiSettings.weekStartsOn === undefined
-      ? "unset"
-      : settings.uiSettings.weekStartsOn.toString()
+  const weekStartsOnValue = normalizeWeekStartsOn(settings.uiSettings.weekStartsOn).toString()
 
   const handleWeekStartsOnChange = (value: string) => {
-    if (value === "unset") {
-      updateSettings({ uiSettings: { weekStartsOn: undefined } })
-      return
-    }
-
-    const numValue = Number(value)
-    const nextValue: WeekStartsOn | undefined = isValidWeekStartsOn(numValue) ? numValue : 0
+    const nextValue = normalizeWeekStartsOn(Number(value))
     updateSettings({ uiSettings: { weekStartsOn: nextValue } })
     toast.success(
-      value === "unset"
+      nextValue === 0
         ? t("appearance.ui.weekStart.toastDefault", "Week starts on Sunday")
         : t("appearance.ui.weekStart.toast", "Week starts on {{day}}", {
-            day: WEEK_START_OPTIONS.find((opt) => opt.value === value)?.label ?? "",
+            day: WEEK_START_OPTIONS.find((opt) => opt.value === nextValue.toString())?.label ?? "",
           }),
     )
   }
