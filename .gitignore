@@ -35,7 +35,7 @@ next-env.d.ts
 storybook-static
 coverage/
 
-plans/
+plans/*
 
 dev-data/
 /data/
@@ -44,3 +44,9 @@ backups/
 
 *.pro/
 *.pro.*
+
+CLAUDE.md
+AGENTS.md
+
+!AGENTS.md
+!plans/TEMPLATE.md
