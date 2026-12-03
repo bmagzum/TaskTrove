@@ -518,6 +518,19 @@ describe("CalendarView", () => {
     mockAddTaskToSection.mockClear()
     mockIsMobileApp = false
     mockUiSettings = {}
+    try {
+      const storage: unknown = window.localStorage
+      if (
+        typeof storage === "object" &&
+        storage !== null &&
+        "clear" in storage &&
+        typeof storage.clear === "function"
+      ) {
+        storage.clear()
+      }
+    } catch {
+      // Ignore if localStorage is unavailable in the test runtime
+    }
   })
 
   it("renders calendar header with navigation", () => {
