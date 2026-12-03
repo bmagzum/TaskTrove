@@ -1790,6 +1790,42 @@ describe("Edge Cases and Error Handling", () => {
       expect(nextTask.title).toBe("Minimal task");
     }
   });
+
+  it("does not duplicate timeLogs from the completed occurrence onto the newly generated next occurrence", () => {
+    const loggedSession = {
+      id: "log-1003",
+      date: "2024-01-14",
+      startTime: "10:03",
+      endTime: "10:22",
+      durationSeconds: 1140,
+      source: "pomodoro" as const,
+    };
+    const completedTask: Task = {
+      id: createTaskId("550e8400-e29b-41d4-a716-446655440099"),
+      title: "Daily Deep Work",
+      completed: true,
+      completedAt: new Date("2024-01-14T10:22:00.000Z"),
+      priority: 2 satisfies TaskPriority,
+      labels: [],
+      projectId: undefined,
+      subtasks: [],
+      comments: [],
+      createdAt: new Date("2024-01-01T00:00:00.000Z"),
+      recurringMode: "dueDate",
+      dueDate: new Date("2024-01-14T10:00:00.000Z"),
+      recurring: "RRULE:FREQ=DAILY",
+      estimation: 1800,
+      timeLogs: [loggedSession],
+    };
+
+    const nextTask = processRecurringTaskCompletion(completedTask);
+    expect(nextTask).not.toBeNull();
+    // Completed occurrence retains its logged session
+    expect(completedTask.timeLogs).toEqual([loggedSession]);
+    // Newly generated next occurrence starts with empty timeLogs while keeping estimation
+    expect(nextTask?.timeLogs).toEqual([]);
+    expect(nextTask?.estimation).toBe(1800);
+  });
 });
 
 describe("recurringMode functionality", () => {

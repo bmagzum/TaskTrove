@@ -241,4 +241,45 @@ describe("buildTaskUpdatePayloads (recurring tasks)", () => {
     expect(updates).toHaveLength(1);
     expect(updates[0]?.dueTime).toBeNull();
   });
+
+  it("keeps logged timeLogs on the completed history task and clears timeLogs on the next recurring occurrence", () => {
+    const loggedSession = {
+      id: "log-1003",
+      date: "2024-01-14",
+      startTime: "10:03",
+      endTime: "10:22",
+      durationSeconds: 1140,
+      source: "pomodoro" as const,
+    };
+    const anchorTask = makeTask({
+      dueDate: new Date("2024-01-14T10:00:00.000Z"),
+      timeLogs: [loggedSession],
+    });
+    const nextInstance = makeTask({
+      id: createTaskId("99999999-9999-4999-8999-999999999997"),
+      completed: false,
+      completedAt: undefined,
+      dueDate: new Date("2024-01-15T10:00:00.000Z"),
+      timeLogs: [],
+    });
+    mockProcessRecurring.mockReturnValue(nextInstance);
+
+    const projectWithTask = placeTaskInSection(
+      baseProject,
+      anchorTask.id,
+      DEFAULT_SECTION_ID,
+    );
+    const { updates, historyTasks } = buildTaskUpdatePayloads(
+      [{ id: anchorTask.id, completed: true }],
+      [anchorTask],
+      [projectWithTask],
+    );
+
+    expect(historyTasks).toHaveLength(1);
+    expect(historyTasks[0]?.timeLogs).toEqual([loggedSession]);
+
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.completed).toBe(false);
+    expect(updates[0]?.timeLogs).toEqual([]);
+  });
 });

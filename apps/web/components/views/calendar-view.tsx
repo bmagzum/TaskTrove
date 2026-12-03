@@ -64,6 +64,7 @@ import {
   toMinutesFromMidnight,
 } from "@/lib/calendar/time-grid"
 import { layoutVisualOverlaps, type VisualOverlapItem } from "@/lib/calendar/overlap-layout"
+import { collectCalendarTimeLogsForDate } from "@/lib/calendar/time-logs"
 import {
   ZOOM_BUTTON_STEP_PX,
   clampHourHeight,
@@ -1559,16 +1560,7 @@ export function CalendarView({
   const getTimeLogsForDate = useCallback(
     (date: Date): Array<{ task: Task; timeLog: TaskTimeLog }> => {
       const targetDateStr = format(date, "yyyy-MM-dd")
-      const entries: Array<{ task: Task; timeLog: TaskTimeLog }> = []
-      for (const task of timeLogSourceTasks) {
-        if (!task.timeLogs || task.timeLogs.length === 0) continue
-        for (const timeLog of task.timeLogs) {
-          if (timeLog.date === targetDateStr) {
-            entries.push({ task, timeLog })
-          }
-        }
-      }
-      return entries.sort((a, b) => a.timeLog.startTime.localeCompare(b.timeLog.startTime))
+      return collectCalendarTimeLogsForDate(timeLogSourceTasks, targetDateStr)
     },
     [timeLogSourceTasks],
   )

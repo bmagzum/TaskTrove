@@ -732,6 +732,7 @@ export function generateNextTaskInstance(completedTask: Task): Task | null {
     createdAt: new Date(),
     recurring: nextRecurringPattern,
     subtasks: resetSubtasks,
+    timeLogs: [],
   };
 
   return nextTask;

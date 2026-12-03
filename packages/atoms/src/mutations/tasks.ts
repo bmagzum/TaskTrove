@@ -114,6 +114,9 @@ const cloneTaskSnapshot = (task: Task): Task => ({
   labels: [...task.labels],
   comments: [...task.comments],
   subtasks: task.subtasks.map((subtask) => ({ ...subtask })),
+  ...(task.timeLogs
+    ? { timeLogs: task.timeLogs.map((log) => ({ ...log })) }
+    : {}),
 });
 
 const createHistoryTaskFromSnapshot = (
@@ -290,6 +293,7 @@ export const buildTaskUpdatePayloads = (
             subtasks: nextInstance.subtasks,
             dueDate: nextInstance.dueDate,
             recurring: nextInstance.recurring,
+            timeLogs: [],
           }),
           nullableFields,
         ),
