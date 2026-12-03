@@ -35,9 +35,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 interface ViewOptionsContentProps {
   onAdvancedSearch?: () => void
+  viewId?: string
 }
 
-export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps) {
+export function ViewOptionsContent({ onAdvancedSearch, viewId }: ViewOptionsContentProps) {
   void onAdvancedSearch // Mark as intentionally unused
   // Translation setup
   const { t } = useTranslation("layout")
@@ -47,6 +48,8 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
   const showTaskPanel = useAtomValue(showTaskPanelAtom)
   const setViewOptions = useSetAtom(setViewOptionsAtom)
   const routeContext = useAtomValue(currentRouteContextAtom)
+  const effectiveView = viewId ?? currentView
+  const isCalendarMode = effectiveView === "calendar" || viewState.viewMode === "calendar"
 
   const getViewConfig = (view: string) => {
     switch (view) {
@@ -385,18 +388,20 @@ export function ViewOptionsContent({ onAdvancedSearch }: ViewOptionsContentProps
             />
           </div>
 
-          <div className="flex items-center justify-between">
-            <Label htmlFor="compact-view" className="text-sm font-medium flex items-center gap-2">
-              <Minimize2 className="h-3 w-3" />
-              {t("viewOptions.displayOptions.compact.title", "Compact View")}
-            </Label>
-            <Switch
-              id="compact-view"
-              checked={viewState.compactView}
-              onCheckedChange={(checked) => setViewOptions({ compactView: checked })}
-              className="cursor-pointer"
-            />
-          </div>
+          {!isCalendarMode && (
+            <div className="flex items-center justify-between">
+              <Label htmlFor="compact-view" className="text-sm font-medium flex items-center gap-2">
+                <Minimize2 className="h-3 w-3" />
+                {t("viewOptions.displayOptions.compact.title", "Compact View")}
+              </Label>
+              <Switch
+                id="compact-view"
+                checked={viewState.compactView}
+                onCheckedChange={(checked) => setViewOptions({ compactView: checked })}
+                className="cursor-pointer"
+              />
+            </div>
+          )}
         </div>
       </div>
     </>

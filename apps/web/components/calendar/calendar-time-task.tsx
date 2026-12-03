@@ -27,10 +27,14 @@ import { getPriorityColor } from "@/lib/color-utils"
 import { getEffectiveEstimation } from "@/lib/utils/time-estimation"
 import { useTaskMultiSelectClick } from "@/hooks/use-task-multi-select"
 import {
+  COMPACT_LABEL_THRESHOLD_PX,
   DEFAULT_TASK_DURATION,
+  MICRO_BAR_THRESHOLD_PX,
+  MIN_RENDERED_BAR_HEIGHT_PX,
   MINUTES_PER_DAY,
   MINUTES_PER_SUBSLOT,
   PIXELS_PER_MINUTE,
+  VISUAL_OVERLAP_GAP_PX,
   toMinutesFromMidnight,
 } from "@/lib/calendar/time-grid"
 import { useTimeBlockResize, type TimeRangeMinutes } from "@/lib/calendar/use-time-block-resize"
@@ -186,6 +190,7 @@ export function CalendarTimeTask({
   const displayTop = displayRange.startMinutes * pixelsPerMinute
   const displayHeight =
     Math.max(0, displayRange.endMinutes - displayRange.startMinutes) * pixelsPerMinute
+  const renderedHeight = Math.max(MIN_RENDERED_BAR_HEIGHT_PX, displayHeight - 1)
 
   const durationLabel = useMemo(() => {
     const displayMinutes = Math.round(displayHeight / pixelsPerMinute)
@@ -194,7 +199,14 @@ export function CalendarTimeTask({
   }, [displayHeight, pixelsPerMinute])
 
   const resizeHandleSize = "h-1"
-  const isCompactTask = compact || displayHeight <= 24
+  const cardDensity: "micro" | "compact" | "full" =
+    displayHeight < MICRO_BAR_THRESHOLD_PX
+      ? "micro"
+      : compact || displayHeight < COMPACT_LABEL_THRESHOLD_PX
+        ? "compact"
+        : "full"
+  const isMicroBar = cardDensity === "micro"
+  const isCompactTask = cardDensity === "compact"
 
   const startTimeLabel = useMemo(() => {
     const startMins = Math.round(displayRange.startMinutes)
@@ -261,10 +273,10 @@ export function CalendarTimeTask({
       )}
       style={{
         top: `${displayTop}px`,
-        height: `${displayHeight}px`,
-        minHeight: compact ? "14px" : "16px",
+        height: `${renderedHeight}px`,
         left: `${columnLeft}%`,
         width: `${columnWidth}%`,
+        paddingRight: safeColumnCount > 1 ? `${VISUAL_OVERLAP_GAP_PX}px` : undefined,
         zIndex,
       }}
     >
@@ -309,9 +321,11 @@ export function CalendarTimeTask({
             onMouseLeave={handleTaskMouseLeave}
             className={cn(
               "h-full flex relative overflow-hidden",
-              isCompactTask
-                ? "items-start justify-start px-1 py-0.5 text-[10px] leading-3"
-                : "px-1.5 py-0.5 text-xs flex-col justify-start",
+              isMicroBar
+                ? "p-0"
+                : isCompactTask
+                  ? "items-center justify-start px-1 py-0 text-[10px] leading-none"
+                  : "px-1.5 py-0.5 text-xs flex-col justify-start",
               isLoggedBlock
                 ? "bg-primary/10 dark:bg-primary/15 border border-dashed border-primary/50"
                 : "ring-[0.5px] ring-primary/20",
@@ -320,6 +334,7 @@ export function CalendarTimeTask({
             )}
             data-task-id={task.id}
             data-time-log-id={timeLog?.id}
+            data-density={cardDensity}
             title={`${task.title} · ${timeSpanLabel}${durationLabel ? ` · ${durationLabel}` : ""}`}
           >
             {isLoggedBlock && (
@@ -332,7 +347,7 @@ export function CalendarTimeTask({
                 }}
               />
             )}
-            {isCompactTask ? (
+            {isMicroBar ? null : isCompactTask ? (
               <div className="flex items-center gap-1 min-w-0 pr-4">
                 {isLoggedBlock ? (
                   <Clock className="h-2.5 w-2.5 flex-shrink-0 text-primary" />
@@ -384,7 +399,7 @@ export function CalendarTimeTask({
               </div>
             )}
 
-            {timeLog && onEditTimeLog && (
+            {!isMicroBar && timeLog && onEditTimeLog && (
               <button
                 type="button"
                 onClick={(event) => {

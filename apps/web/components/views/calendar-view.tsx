@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react"
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { DropTargetWrapper } from "@/components/ui/drop-target-wrapper"
 import { Button } from "@/components/ui/button"
 import { ContentPopover } from "@/components/ui/content-popover"
 import { Calendar as InlineCalendar } from "@/components/ui/calendar"
-import { ChevronLeft, ChevronRight, Clock } from "lucide-react"
+import { ChevronLeft, ChevronRight, Clock, Minus, Plus } from "lucide-react"
 import { smoothScrollIntoView } from "@tasktrove/dom-utils"
 import { isMobileApp } from "@/lib/utils/env"
 import {
@@ -54,6 +54,8 @@ import { settingsAtom, tasksAtom } from "@tasktrove/atoms/data/base/atoms"
 import {
   DEFAULT_TASK_DURATION,
   HOUR_SLOT_HEIGHT,
+  MAX_HOUR_HEIGHT,
+  MIN_HOUR_HEIGHT,
   MINUTES_PER_DAY,
   MINUTES_PER_HOUR,
   MINUTES_PER_SUBSLOT,
@@ -61,6 +63,16 @@ import {
   SUBSLOTS_PER_HOUR,
   toMinutesFromMidnight,
 } from "@/lib/calendar/time-grid"
+import { layoutVisualOverlaps, type VisualOverlapItem } from "@/lib/calendar/overlap-layout"
+import {
+  ZOOM_BUTTON_STEP_PX,
+  clampHourHeight,
+  computeAnchoredScrollTop,
+  computeNextHourHeightFromWheel,
+  formatZoomPercentage,
+  readStoredHourHeight,
+  writeStoredHourHeight,
+} from "@/lib/calendar/zoom"
 import {
   formatDayOfMonthLabel,
   formatMonthLabel,
@@ -233,7 +245,17 @@ export function CalendarModeToggle({
 // TIME GRID UTILITIES AND COMPONENTS
 // =============================================================================
 
-const COMPACT_HOUR_SLOT_HEIGHT = 40
+// Helper to find the nearest vertical scroll ancestor
+const findVerticalScrollParent = (el: HTMLElement | null): HTMLElement | null => {
+  let node = el?.parentElement ?? null
+  while (node) {
+    const { overflowY } = getComputedStyle(node)
+    const isScrollable = /(auto|scroll|overlay)/.test(overflowY)
+    if (isScrollable && node.scrollHeight > node.clientHeight) return node
+    node = node.parentElement
+  }
+  return null
+}
 
 // Calculate task position within the time grid
 const calculateTaskPosition = (
@@ -310,80 +332,9 @@ const calculateTimeLogPosition = (
   }
 }
 
-type OverlapLayoutItem = {
-  startMinutes: number
-  endMinutes: number
-  columnIndex: number
-  columnCount: number
-}
-
-type TimeGridItemPosition = OverlapLayoutItem & {
+type TimeGridItemPosition = VisualOverlapItem & {
   item: CalendarViewTimeGridItem
-  top: number
-  height: number
   zIndex: number
-}
-
-const layoutOverlappingItems = <T extends OverlapLayoutItem>(items: T[]): T[] => {
-  if (items.length <= 1) return items
-
-  const sorted = [...items].sort((a, b) => {
-    if (a.startMinutes !== b.startMinutes) return a.startMinutes - b.startMinutes
-    return a.endMinutes - b.endMinutes
-  })
-
-  const assignCluster = (cluster: T[]) => {
-    if (cluster.length === 0) return
-
-    const columns: number[] = []
-
-    const ordered = [...cluster].sort((a, b) => {
-      if (a.startMinutes !== b.startMinutes) return a.startMinutes - b.startMinutes
-      return a.endMinutes - b.endMinutes
-    })
-
-    ordered.forEach((item) => {
-      let columnIndex = columns.findIndex((endMinutes) => endMinutes <= item.startMinutes)
-      if (columnIndex === -1) {
-        columnIndex = columns.length
-        columns.push(item.endMinutes)
-      } else {
-        columns[columnIndex] = item.endMinutes
-      }
-
-      item.columnIndex = columnIndex
-    })
-
-    const columnCount = Math.max(1, columns.length)
-    cluster.forEach((item) => {
-      item.columnCount = columnCount
-    })
-  }
-
-  let cluster: T[] = []
-  let clusterEnd = -1
-
-  sorted.forEach((item) => {
-    if (cluster.length === 0) {
-      cluster = [item]
-      clusterEnd = item.endMinutes
-      return
-    }
-
-    if (item.startMinutes < clusterEnd) {
-      cluster.push(item)
-      clusterEnd = Math.max(clusterEnd, item.endMinutes)
-      return
-    }
-
-    assignCluster(cluster)
-    cluster = [item]
-    clusterEnd = item.endMinutes
-  })
-
-  assignCluster(cluster)
-
-  return items
 }
 
 // Current time indicator component
@@ -464,6 +415,8 @@ interface WeekTimeGridProps {
   project?: Project
   onWeekSlotLongPress?: (date: Date, hour: number) => void
   showCornerAddButtons: boolean
+  hourHeight?: number
+  onHourHeightChange?: (nextHeight: number) => void
   compact?: boolean
   minWidth?: number
   extension?: CalendarViewExtensionRuntime
@@ -486,6 +439,8 @@ export function WeekTimeGrid({
   project,
   onWeekSlotLongPress,
   showCornerAddButtons,
+  hourHeight,
+  onHourHeightChange,
   compact = false,
   minWidth,
   extension,
@@ -493,11 +448,17 @@ export function WeekTimeGrid({
 }: WeekTimeGridProps) {
   const scrollHeaderRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
+  const pendingScrollAnchorRef = useRef<{
+    scrollParent: HTMLElement
+    targetScrollTop: number
+  } | null>(null)
   const settings = useAtomValue(settingsAtom)
   const draggingEventId = useAtomValue(draggingEventIdAtom)
   const use24HourTime = Boolean(settings.uiSettings.use24HourTime)
-  const hourSlotHeight = compact ? COMPACT_HOUR_SLOT_HEIGHT : HOUR_SLOT_HEIGHT
+  const hourSlotHeight = clampHourHeight(hourHeight ?? HOUR_SLOT_HEIGHT)
   const pixelsPerMinute = hourSlotHeight / MINUTES_PER_HOUR
+  const hourSlotHeightRef = useRef(hourSlotHeight)
+  hourSlotHeightRef.current = hourSlotHeight
   // Task creation hooks
   const addTaskToSection = useAddTaskToSection()
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
@@ -786,18 +747,7 @@ export function WeekTimeGrid({
     const targetEl = slotRefs.current[targetHour]
     if (!targetEl) return
 
-    const findScrollParent = (el: HTMLElement | null): HTMLElement | null => {
-      let node = el?.parentElement ?? null
-      while (node) {
-        const { overflowY } = getComputedStyle(node)
-        const isScrollable = /(auto|scroll|overlay)/.test(overflowY)
-        if (isScrollable && node.scrollHeight > node.clientHeight) return node
-        node = node.parentElement
-      }
-      return null
-    }
-
-    const scrollParent = findScrollParent(targetEl)
+    const scrollParent = findVerticalScrollParent(targetEl)
     const headerHeight = scrollHeaderRef.current?.getBoundingClientRect().height ?? 0
 
     scrolledWeekKeysRef.current.add(weekDaysKey)
@@ -814,18 +764,7 @@ export function WeekTimeGrid({
     const headerEl = scrollHeaderRef.current
     if (!headerEl) return
 
-    const findScrollParent = (el: HTMLElement | null): HTMLElement | null => {
-      let node = el?.parentElement ?? null
-      while (node) {
-        const { overflowY } = getComputedStyle(node)
-        const isScrollable = /(auto|scroll|overlay)/.test(overflowY)
-        if (isScrollable && node.scrollHeight > node.clientHeight) return node
-        node = node.parentElement
-      }
-      return null
-    }
-
-    const scrollParent = findScrollParent(headerEl)
+    const scrollParent = findVerticalScrollParent(headerEl)
     if (!scrollParent) return
 
     const updateShadow = () => {
@@ -836,6 +775,53 @@ export function WeekTimeGrid({
     scrollParent.addEventListener("scroll", updateShadow, { passive: true })
     return () => scrollParent.removeEventListener("scroll", updateShadow)
   }, [weekDaysKey])
+
+  // Ctrl/Cmd + Mouse Wheel dynamic vertical zooming anchored to the cursor's timestamp
+  useEffect(() => {
+    const gridEl = gridRef.current
+    if (!gridEl || !onHourHeightChange) return
+
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+
+      const currentHeight = hourSlotHeightRef.current
+      const nextHeight = computeNextHourHeightFromWheel(
+        currentHeight,
+        event.deltaY,
+        event.deltaMode,
+      )
+      if (nextHeight === currentHeight) return
+
+      const scrollParent = findVerticalScrollParent(gridEl)
+      if (scrollParent) {
+        const scrollRect = scrollParent.getBoundingClientRect()
+        const gridRect = gridEl.getBoundingClientRect()
+        const cursorOffsetY = event.clientY - scrollRect.top
+        const gridTopOffsetInScroll = gridRect.top - scrollRect.top + scrollParent.scrollTop
+        const targetScrollTop = computeAnchoredScrollTop({
+          currentScrollTop: scrollParent.scrollTop,
+          cursorOffsetY,
+          gridTopOffsetInScroll,
+          oldHourHeight: currentHeight,
+          newHourHeight: nextHeight,
+        })
+        pendingScrollAnchorRef.current = { scrollParent, targetScrollTop }
+      }
+
+      onHourHeightChange(nextHeight)
+    }
+
+    gridEl.addEventListener("wheel", handleWheel, { passive: false })
+    return () => gridEl.removeEventListener("wheel", handleWheel)
+  }, [onHourHeightChange])
+
+  useLayoutEffect(() => {
+    const pending = pendingScrollAnchorRef.current
+    if (!pending) return
+    pending.scrollParent.scrollTop = pending.targetScrollTop
+    pendingScrollAnchorRef.current = null
+  }, [hourSlotHeight])
 
   // Calculate tasks and logged time blocks for each day
   const weekTasks = weekDays.map((day) => {
@@ -853,10 +839,9 @@ export function WeekTimeGrid({
       .map(({ task, timeLog }) => calculateTimeLogPosition(task, timeLog, day, pixelsPerMinute))
       .filter((pos): pos is CalendarTaskPosition => pos !== null)
 
-    const positionedTasks = layoutOverlappingItems([
-      ...scheduledPositions,
-      ...timeLogPositions,
-    ]).sort((a, b) => a.top - b.top)
+    const positionedTasks = layoutVisualOverlaps([...scheduledPositions, ...timeLogPositions]).sort(
+      (a, b) => a.top - b.top,
+    )
 
     return {
       date: day,
@@ -993,7 +978,7 @@ export function WeekTimeGrid({
         ]
       })
 
-      const positioned = layoutOverlappingItems(positions).sort((a, b) => a.top - b.top)
+      const positioned = layoutVisualOverlaps(positions).sort((a, b) => a.top - b.top)
       map.set(dayKey, positioned)
     })
 
@@ -1040,7 +1025,7 @@ export function WeekTimeGrid({
           </div>
 
           {/* Time Grid - Simplified structure */}
-          <div ref={gridRef} className="relative">
+          <div ref={gridRef} data-testid="calendar-time-grid" className="relative">
             {/* Current Time Indicator */}
             <CurrentTimeIndicator
               isToday={weekDays.some((day) => isToday(day))}
@@ -1279,6 +1264,12 @@ export function CalendarView({
   const settings = useAtomValue(settingsAtom)
   const currentViewState = useAtomValue(currentViewStateAtom)
   const compactView = Boolean(currentViewState.compactView)
+  const [hourHeight, setHourHeight] = useState<number>(() => readStoredHourHeight())
+  const handleHourHeightChange = useCallback((nextHeight: number) => {
+    const clamped = clampHourHeight(nextHeight)
+    setHourHeight(clamped)
+    writeStoredHourHeight(clamped)
+  }, [])
   const showCornerAddButtons =
     (layoutOptions?.showCornerAddButtons ?? !isMobileApp()) && !isMobileApp()
   const [currentDate, setCurrentDate] = useState(controlledCurrentDate ?? new Date())
@@ -1788,6 +1779,49 @@ export function CalendarView({
                 layoutOptions?.showViewToggle === false ? "w-full" : "ml-auto"
               }`}
             >
+              {(calendarViewMode === "week" || calendarViewMode === "day") && (
+                <div
+                  className="inline-flex items-center rounded-full border border-input/60 bg-background/60 p-0.5"
+                  role="group"
+                  aria-label="Timeline zoom"
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 rounded-full cursor-pointer"
+                    aria-label="Zoom out"
+                    title="Zoom out (Ctrl + Scroll down)"
+                    disabled={hourHeight <= MIN_HOUR_HEIGHT}
+                    onClick={() => handleHourHeightChange(hourHeight - ZOOM_BUTTON_STEP_PX)}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs tabular-nums rounded-full cursor-pointer"
+                    aria-label="Reset zoom"
+                    title="Reset timeline zoom to 100%"
+                    onClick={() => handleHourHeightChange(HOUR_SLOT_HEIGHT)}
+                  >
+                    {formatZoomPercentage(hourHeight)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 rounded-full cursor-pointer"
+                    aria-label="Zoom in"
+                    title="Zoom in (Ctrl + Scroll up)"
+                    disabled={hourHeight >= MAX_HOUR_HEIGHT}
+                    onClick={() => handleHourHeightChange(hourHeight + ZOOM_BUTTON_STEP_PX)}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
               {(layoutOptions?.showDateControls ?? true) && renderDateControls()}
             </div>
           </div>
@@ -1874,7 +1908,9 @@ export function CalendarView({
                 project={project}
                 onWeekSlotLongPress={onWeekSlotLongPress}
                 showCornerAddButtons={showCornerAddButtons}
-                compact={compactView}
+                hourHeight={hourHeight}
+                onHourHeightChange={handleHourHeightChange}
+                compact={hourHeight <= 44}
                 extension={extension}
                 canDropForTarget={canDropForTarget}
               />
