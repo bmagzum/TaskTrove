@@ -237,7 +237,7 @@ describe("ViewOptionsContent", () => {
     expect(screen.getByText("Archived Tasks")).toBeInTheDocument()
     expect(screen.getByText("Overdue Tasks")).toBeInTheDocument()
     expect(screen.getByText("Side Panel")).toBeInTheDocument()
-    expect(screen.getByText("Compact View")).toBeInTheDocument()
+    expect(screen.getByText("Hide Details")).toBeInTheDocument()
 
     const switches = screen.getAllByTestId("switch")
     expect(switches.length).toBeGreaterThanOrEqual(5)

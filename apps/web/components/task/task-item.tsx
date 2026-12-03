@@ -1180,18 +1180,29 @@ export const TaskItem = React.memo(function TaskItem({
         onContextMenu={handleTaskContextMenu}
         onMouseEnter={handleTaskMouseEnter}
         onMouseLeave={handleTaskMouseLeave}
-        className={cn("group/task", shouldShowHoverHighlight && "bg-accent/50", className)}
+        className={cn(
+          "group/task",
+          compactTitleEditable && "p-2.5",
+          shouldShowHoverHighlight && "bg-accent/50",
+          className,
+        )}
+        data-compact={compactTitleEditable ? "true" : undefined}
         data-task-focused={isSelected}
         data-task-id={task.id}
       >
         {/* Header with title, priority, and key metadata */}
-        <div className="flex items-start justify-between mb-2">
+        <div
+          className={cn(
+            "flex items-start justify-between",
+            compactTitleEditable ? "mb-1.5" : "mb-2",
+          )}
+        >
           <div className="flex items-start gap-2 flex-1 min-w-0">
             {/* Task Completion Checkbox */}
             <TaskCheckbox
               checked={task.completed}
               onCheckedChange={() => toggleTask(task.id)}
-              className="mt-[5px]"
+              className={compactTitleEditable ? "mt-[3px]" : "mt-[5px]"}
               hasDescription={Boolean(task.description?.trim() || task.notes?.trim())}
               data-action="toggle"
             />
@@ -1207,8 +1218,8 @@ export const TaskItem = React.memo(function TaskItem({
               }}
               onEditingChange={setIsTitleEditing}
               className={cn(
-                "font-medium text-sm sm:text-[15px] leading-5 w-fit",
-                "max-w-full",
+                "font-medium w-fit max-w-full",
+                compactTitleEditable ? "text-sm leading-4" : "text-sm sm:text-[15px] leading-5",
                 !isTitleEditing && "line-clamp-2 break-all",
                 cn(
                   isCompleted && "line-through text-muted-foreground",
@@ -1244,40 +1255,47 @@ export const TaskItem = React.memo(function TaskItem({
           </div>
         </div>
 
-        {/* Description - editable */}
-        <div className="mb-2">
-          <MarkdownEditableDiv
-            as="p"
-            value={task.description || ""}
-            onChange={(newDescription: string) => {
-              updateTask({ updateRequest: { id: task.id, description: newDescription } })
-            }}
-            placeholder={t("placeholders.addDescription", "Add description...")}
-            className={cn(
-              "text-xs hover:bg-accent min-w-48 max-w-sm",
-              task.description
-                ? "text-muted-foreground"
-                : !isDescriptionEditing
-                  ? "text-muted-foreground/60 italic"
-                  : "text-muted-foreground",
-              // Only show when there's content or when hovering
-              !task.description && !isHovered && "invisible",
-              // Apply line-clamp when description exists and not editing
-              task.description && !isDescriptionEditing && "line-clamp-2",
-            )}
-            editingClassName="max-h-20 overflow-y-auto"
-            data-action="edit"
-            multiline={true}
-            allowEmpty={true}
-            onEditingChange={setIsDescriptionEditing}
-            markdownEnabled={settings.general.markdownEnabled}
-          />
-        </div>
+        {/* Description - hidden when compactView ("Hide Details") is enabled */}
+        {!compactTitleEditable && (
+          <div className="mb-2">
+            <MarkdownEditableDiv
+              as="p"
+              value={task.description || ""}
+              onChange={(newDescription: string) => {
+                updateTask({ updateRequest: { id: task.id, description: newDescription } })
+              }}
+              placeholder={t("placeholders.addDescription", "Add description...")}
+              className={cn(
+                "text-xs hover:bg-accent min-w-48 max-w-sm",
+                task.description
+                  ? "text-muted-foreground"
+                  : !isDescriptionEditing
+                    ? "text-muted-foreground/60 italic"
+                    : "text-muted-foreground",
+                // Only show when there's content or when hovering
+                !task.description && !isHovered && "invisible",
+                // Apply line-clamp when description exists and not editing
+                task.description && !isDescriptionEditing && "line-clamp-2",
+              )}
+              editingClassName="max-h-20 overflow-y-auto"
+              data-action="edit"
+              multiline={true}
+              allowEmpty={true}
+              onEditingChange={setIsDescriptionEditing}
+              markdownEnabled={settings.general.markdownEnabled}
+            />
+          </div>
+        )}
 
         {/* Bottom row with labels on left and metadata on right */}
         <div className="flex items-center justify-between">
           {/* Left side - Schedule, priority, labels and assignees */}
-          <div className="flex flex-wrap gap-3 flex-1 min-w-0 items-center text-xs">
+          <div
+            className={cn(
+              "flex flex-wrap flex-1 min-w-0 items-center text-xs",
+              compactTitleEditable ? "gap-2" : "gap-3",
+            )}
+          >
             {/* Due date/recurring - show if present */}
             <TaskSchedulePopover taskId={task.id}>
               <TaskScheduleTrigger

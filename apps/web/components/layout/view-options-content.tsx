@@ -392,7 +392,7 @@ export function ViewOptionsContent({ onAdvancedSearch, viewId }: ViewOptionsCont
             <div className="flex items-center justify-between">
               <Label htmlFor="compact-view" className="text-sm font-medium flex items-center gap-2">
                 <Minimize2 className="h-3 w-3" />
-                {t("viewOptions.displayOptions.compact.title", "Compact View")}
+                {t("viewOptions.displayOptions.hideDetails.title", "Hide Details")}
               </Label>
               <Switch
                 id="compact-view"
