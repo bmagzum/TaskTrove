@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { TaskSidePanel } from "@/components/task/task-side-panel"
 import {
   ResizableHandle,
@@ -30,6 +31,9 @@ type SidePanelLayoutProps = {
   applyContentPadding?: boolean
 }
 
+const showSidePanelAtom = selectAtom(currentViewStateAtom, (state) => state.showSidePanel)
+showSidePanelAtom.debugLabel = "currentViewStateAtom"
+
 /**
  * Shared layout wrapper that adds the resizable task side panel to any task-centric view.
  * Centralizing this logic ensures consistent interactions across list, calendar, and kanban views.
@@ -40,7 +44,7 @@ export function TaskViewSidePanelLayout({
   contentWrapperClassName,
   applyContentPadding = false,
 }: SidePanelLayoutProps) {
-  const { showSidePanel } = useAtomValue(currentViewStateAtom)
+  const showSidePanel = useAtomValue(showSidePanelAtom)
   const hasSelectedTask = useAtomValue(hasSelectedTaskAtom)
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom)
   const effectiveSidePanelWidth = Math.min(
@@ -62,7 +66,9 @@ export function TaskViewSidePanelLayout({
     if (isMobile || isUserDraggingRef.current) return undefined
 
     const group = panelGroupRef.current
-    const hasSetLayout = (group: unknown): group is { setLayout: (sizes: number[]) => void } =>
+    const hasSetLayout = (
+      group: unknown,
+    ): group is { setLayout: (sizes: number[]) => void; getLayout?: () => number[] } =>
       group !== null &&
       typeof group === "object" &&
       "setLayout" in group &&
@@ -76,6 +82,17 @@ export function TaskViewSidePanelLayout({
 
     const mainSize = isPanelOpen ? 100 - effectiveSidePanelWidth : 100
     const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
+    const currentLayout =
+      typeof groupWithLayout.getLayout === "function" ? groupWithLayout.getLayout() : null
+    if (
+      Array.isArray(currentLayout) &&
+      currentLayout.length === 2 &&
+      Math.abs((currentLayout[0] ?? 0) - mainSize) < 0.5 &&
+      Math.abs((currentLayout[1] ?? 0) - panelSize) < 0.5
+    ) {
+      return undefined
+    }
+
     try {
       groupWithLayout.setLayout([mainSize, panelSize])
     } catch (error) {
