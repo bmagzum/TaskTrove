@@ -1,7 +1,6 @@
-import { useRef, useCallback, useEffect, useState } from "react"
+import { useRef, useCallback, useEffect } from "react"
 import { useAtomValue } from "jotai"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { motion, AnimatePresence } from "motion/react"
 import type { ElementDropTargetEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import type { Task } from "@tasktrove/types/core"
 import type { TaskId, GroupId } from "@tasktrove/types/id"
@@ -66,6 +65,7 @@ export interface VirtualizedTaskListProps {
  * ```
  */
 const KANBAN_VIRTUALIZATION_THRESHOLD = 100
+const LIST_VIRTUALIZATION_THRESHOLD = 150
 
 export function VirtualizedTaskList({
   tasks,
@@ -82,7 +82,6 @@ export function VirtualizedTaskList({
   renderTaskItem,
 }: VirtualizedTaskListProps) {
   const parentRef = useRef<HTMLDivElement>(null)
-  const [enableMotion, setEnableMotion] = useState(false)
 
   // Scroll-to-task functionality
   const scrollToTaskId = useAtomValue(scrollToTaskAtom)
@@ -117,11 +116,13 @@ export function VirtualizedTaskList({
   // Get tasks in sorted order for virtualization
   const sortedTasks = sortedTaskIds.map((id) => tasks.find((t) => t.id === id)).filter(Boolean)
 
-  // Native DOM scrolling for Kanban columns up to threshold eliminates blank flashes on fast scroll
-  const shouldVirtualize =
-    !isTest && !(variant === "kanban" && sortedTasks.length <= KANBAN_VIRTUALIZATION_THRESHOLD)
-  const effectiveOverscan = variant === "kanban" ? Math.max(overscan, 15) : overscan
-  const estimatedItemSize = variant === "kanban" ? (compactTitleEditable ? 76 : 112) : 50
+  // Native DOM scrolling for lists and Kanban columns up to threshold eliminates blank flashes on fast scroll
+  const virtualizationThreshold =
+    variant === "kanban" ? KANBAN_VIRTUALIZATION_THRESHOLD : LIST_VIRTUALIZATION_THRESHOLD
+  const shouldVirtualize = !isTest && sortedTasks.length > virtualizationThreshold
+  const effectiveOverscan = Math.max(overscan, 15)
+  const estimatedItemSize =
+    variant === "kanban" ? (compactTitleEditable ? 76 : 112) : variant === "compact" ? 42 : 64
 
   const virtualizer = useVirtualizer({
     count: shouldVirtualize ? sortedTasks.length : 0,
@@ -150,27 +151,12 @@ export function VirtualizedTaskList({
     return
   }, [scrollToTaskId, sortedTasks, virtualizer])
 
-  // In test environment or non-virtualized Kanban columns, render all items natively
+  // In test environment or non-virtualized lists/columns, render all items natively
   const itemsToRender = !shouldVirtualize
     ? sortedTasks.map((task, index) => ({ task, index, start: index * estimatedItemSize }))
     : virtualizer
         .getVirtualItems()
         .map((vi) => ({ task: sortedTasks[vi.index], index: vi.index, start: vi.start }))
-
-  // Enable motion animation after initial render
-  useEffect(() => {
-    if (enableMotion || isTest || itemsToRender.length === 0) return
-
-    let raf = 0
-    let raf2 = 0
-    raf = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => setEnableMotion(true))
-    })
-    return () => {
-      window.cancelAnimationFrame(raf)
-      window.cancelAnimationFrame(raf2)
-    }
-  }, [enableMotion, isTest, itemsToRender.length])
 
   const renderInnerTask = (task: Task) =>
     renderTaskItem ? (
@@ -210,49 +196,9 @@ export function VirtualizedTaskList({
           position: "relative",
         }}
       >
-        {!shouldVirtualize ? (
-          // In test mode, skip AnimatePresence to avoid duplicate elements during transitions
-          itemsToRender.map(({ task, index }) => {
-            if (!task) return null
-
-            const taskItem = enableDragging ? (
-              <DraggableTaskElement key={task.id} taskId={task.id} sectionId={listSectionId}>
-                {renderInnerTask(task)}
-              </DraggableTaskElement>
-            ) : (
-              <div key={task.id}>{renderInnerTask(task)}</div>
-            )
-
-            return (
-              <div
-                key={`${task.id}-${index}`}
-                data-index={index}
-                style={{
-                  position: "relative",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                }}
-              >
-                {enableDropTargets && enableDragging && onDropTaskToListItem ? (
-                  <DropTargetElement
-                    key={task.id}
-                    id={task.id}
-                    options={{ type: "list-item", indicator: { lineGap: "8px" } }}
-                    onDrop={onDropTaskToListItem}
-                  >
-                    {taskItem}
-                  </DropTargetElement>
-                ) : (
-                  taskItem
-                )}
-                {showGaps && <div aria-hidden="true" className="h-1" />}
-              </div>
-            )
-          })
-        ) : (
-          <AnimatePresence mode="popLayout" initial={false}>
-            {itemsToRender.map(({ task, index, start }) => {
+        {!shouldVirtualize
+          ? // In test mode, skip AnimatePresence to avoid duplicate elements during transitions
+            itemsToRender.map(({ task, index }) => {
               if (!task) return null
 
               const taskItem = enableDragging ? (
@@ -264,35 +210,14 @@ export function VirtualizedTaskList({
               )
 
               return (
-                <motion.div
-                  // IMPORTANT: Unstable key forces remount on reorder so the virtualizer re-measures by index.
+                <div
                   key={`${task.id}-${index}`}
-                  // layoutId preserves smooth motion across remounts.
-                  layoutId={task.id}
                   data-index={index}
-                  ref={virtualizer.measureElement}
-                  initial={false}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                  }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  transition={{
-                    layout: enableMotion
-                      ? { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
-                      : { duration: 0 },
-                    opacity: { duration: 0.08, ease: "easeInOut" },
-                    scale: { duration: 0.08, ease: "easeInOut" },
-                  }}
-                  transformTemplate={(_transforms, generatedTransform) =>
-                    `translateY(${start}px) ${generatedTransform}`
-                  }
                   style={{
-                    position: "absolute",
+                    position: "relative",
                     top: 0,
                     left: 0,
                     width: "100%",
-                    willChange: "transform",
                   }}
                 >
                   {enableDropTargets && enableDragging && onDropTaskToListItem ? (
@@ -308,11 +233,49 @@ export function VirtualizedTaskList({
                     taskItem
                   )}
                   {showGaps && <div aria-hidden="true" className="h-1" />}
-                </motion.div>
+                </div>
+              )
+            })
+          : itemsToRender.map(({ task, index, start }) => {
+              if (!task) return null
+
+              const taskItem = enableDragging ? (
+                <DraggableTaskElement key={task.id} taskId={task.id} sectionId={listSectionId}>
+                  {renderInnerTask(task)}
+                </DraggableTaskElement>
+              ) : (
+                <div key={task.id}>{renderInnerTask(task)}</div>
+              )
+
+              return (
+                <div
+                  key={task.id}
+                  data-index={index}
+                  ref={virtualizer.measureElement}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${start}px)`,
+                  }}
+                >
+                  {enableDropTargets && enableDragging && onDropTaskToListItem ? (
+                    <DropTargetElement
+                      key={task.id}
+                      id={task.id}
+                      options={{ type: "list-item", indicator: { lineGap: "8px" } }}
+                      onDrop={onDropTaskToListItem}
+                    >
+                      {taskItem}
+                    </DropTargetElement>
+                  ) : (
+                    taskItem
+                  )}
+                  {showGaps && <div aria-hidden="true" className="h-1" />}
+                </div>
               )
             })}
-          </AnimatePresence>
-        )}
       </div>
     </div>
   )

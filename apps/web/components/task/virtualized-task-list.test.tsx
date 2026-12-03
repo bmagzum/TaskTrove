@@ -324,4 +324,30 @@ describe("VirtualizedTaskList", () => {
       vi.unstubAllEnvs()
     }
   })
+
+  it("renders all List (default and compact) rows without virtualizer blanking under the list threshold in production", () => {
+    const baseTask = mockTasks[0]
+    if (!baseTask) throw new Error("Missing mockTask")
+
+    vi.stubEnv("NODE_ENV", "production")
+    try {
+      const listTasks: Task[] = Array.from({ length: 120 }, (_, index) => ({
+        ...baseTask,
+        id: createTaskId(`12345678-1234-4234-8234-123456780${String(index).padStart(3, "0")}`),
+        title: `List Task ${index}`,
+      }))
+      const listIds = listTasks.map((t) => t.id)
+
+      const { unmount } = render(
+        <VirtualizedTaskList tasks={listTasks} variant="default" sortedTaskIds={listIds} />,
+      )
+      expect(screen.getAllByTestId(/^task-item-/)).toHaveLength(120)
+      unmount()
+
+      render(<VirtualizedTaskList tasks={listTasks} variant="compact" sortedTaskIds={listIds} />)
+      expect(screen.getAllByTestId(/^task-item-/)).toHaveLength(120)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
