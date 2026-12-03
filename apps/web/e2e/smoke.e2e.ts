@@ -85,12 +85,13 @@ test("smoke: sign in, create task with description and notes, persist across rel
   const taskDescription = "Short plain summary"
   const taskNotes = "Detailed **markdown** notes"
 
-  await dialog.locator("input").first().fill(taskTitle)
+  await dialog.getByPlaceholder("Task name").fill(taskTitle)
   await dialog.getByPlaceholder("Description").fill(taskDescription)
   await dialog.getByPlaceholder("Notes (Markdown & images)...").fill(taskNotes)
 
   const createResponsePromise = page.waitForResponse(
-    (response) => response.url().includes("/api/tasks") && response.request().method() === "POST",
+    (response) =>
+      response.url().includes("/api/v1/tasks") && response.request().method() === "POST",
   )
   await dialog.getByRole("button", { name: "Add task" }).click()
   const createResponse = await createResponsePromise
@@ -106,7 +107,7 @@ test("smoke: sign in, create task with description and notes, persist across rel
   await expect(page.getByText(taskDescription)).toBeVisible()
 
   // Verify the task's persisted notes via API (black-box persistence check)
-  const tasksResponse = await page.request.get("/api/tasks")
+  const tasksResponse = await page.request.get("/api/v1/tasks")
   expect(tasksResponse.ok()).toBe(true)
   const tasksPayload: unknown = await tasksResponse.json()
   const serialized = JSON.stringify(tasksPayload)
