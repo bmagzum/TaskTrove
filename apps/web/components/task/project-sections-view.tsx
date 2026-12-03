@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { useSetAtom, useAtomValue } from "jotai"
+import { selectAtom } from "jotai/utils"
 // TaskItem is now used internally by VirtualizedTaskList
 // CompactTaskItem functionality is now integrated into TaskItem with variant="compact"
 import { AddSectionDivider } from "./add-section-divider"
@@ -85,6 +86,21 @@ interface ProjectSectionsViewProps {
  * This unified approach ensures consistent drag-and-drop behavior, keyboard shortcuts,
  * and task interactions across all views while eliminating code duplication.
  */
+// Ignore showSidePanel changes so opening/closing the side panel does not re-render ProjectSectionsView.
+const projectSectionsViewStateAtom = selectAtom(
+  currentViewStateAtom,
+  (state) => state,
+  (a, b) =>
+    a.viewMode === b.viewMode &&
+    a.compactView === b.compactView &&
+    a.showCompleted === b.showCompleted &&
+    a.sortBy === b.sortBy &&
+    a.sortDirection === b.sortDirection &&
+    a.groupBy === b.groupBy &&
+    a.searchQuery === b.searchQuery,
+)
+projectSectionsViewStateAtom.debugLabel = "currentViewStateAtom"
+
 export function ProjectSectionsView({
   droppableId,
   supportsSections = true,
@@ -94,7 +110,7 @@ export function ProjectSectionsView({
 }: ProjectSectionsViewProps) {
   // Get data from atoms
   const tasks = useAtomValue(filteredTasksAtom)
-  const currentViewState = useAtomValue(currentViewStateAtom)
+  const currentViewState = useAtomValue(projectSectionsViewStateAtom)
   const routeContext = useAtomValue(currentRouteContextAtom)
   const allProjects = useAtomValue(projectsAtom)
   const allLabels = useAtomValue(labelsAtom)

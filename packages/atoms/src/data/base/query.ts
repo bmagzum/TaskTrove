@@ -306,6 +306,98 @@ export const QUERY_CONFIG = {
 // =============================================================================
 
 /**
+ * Deep-equality check that treats Date instances with identical timestamps as equal.
+ * TanStack Query's default replaceEqualDeep treats Date as an opaque object, which
+ * replaces every Task reference on refetch when TaskSchema.parse creates new Dates.
+ */
+function deepEqualWithDates(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a instanceof Date && b instanceof Date) {
+    return a.getTime() === b.getTime();
+  }
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== "object" ||
+    typeof b !== "object"
+  ) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualWithDates(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a instanceof Date || b instanceof Date) {
+    return false;
+  }
+
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    if (!deepEqualWithDates(Reflect.get(a, key), Reflect.get(b, key))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasStringId(value: unknown): value is { id: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof Reflect.get(value, "id") === "string"
+  );
+}
+
+/**
+ * Structural sharing for ID-keyed entity arrays that preserves exact object references
+ * for unchanged items across background refetches.
+ */
+function structuralShareById(oldData: unknown, newData: unknown): unknown {
+  if (
+    !Array.isArray(oldData) ||
+    !Array.isArray(newData) ||
+    oldData.length === 0
+  ) {
+    return newData;
+  }
+
+  const prevById = new Map<string, unknown>();
+  for (const item of oldData) {
+    if (hasStringId(item)) {
+      prevById.set(item.id, item);
+    }
+  }
+
+  let allSame = oldData.length === newData.length;
+  const result = newData.map((nextItem, index) => {
+    if (!hasStringId(nextItem)) {
+      allSame = false;
+      return nextItem;
+    }
+    const prevItem = prevById.get(nextItem.id);
+    if (prevItem !== undefined && deepEqualWithDates(prevItem, nextItem)) {
+      if (allSame && !Object.is(oldData[index], prevItem)) {
+        allSame = false;
+      }
+      return prevItem;
+    }
+    allSame = false;
+    return nextItem;
+  });
+
+  return allSame ? oldData : result;
+}
+
+/**
  * Tasks query atom
  * Query key: TASKS_QUERY_KEY (["data", "tasks"])
  * Invalidate: queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY })
@@ -313,6 +405,7 @@ export const QUERY_CONFIG = {
 export const tasksQueryAtom = atomWithQuery(() => ({
   queryKey: TASKS_QUERY_KEY,
   queryFn: fetchTasks,
+  structuralSharing: structuralShareById,
   ...QUERY_CONFIG,
 }));
 tasksQueryAtom.debugLabel = "tasksQueryAtom";
@@ -325,6 +418,7 @@ tasksQueryAtom.debugLabel = "tasksQueryAtom";
 export const projectsQueryAtom = atomWithQuery(() => ({
   queryKey: PROJECTS_QUERY_KEY,
   queryFn: fetchProjects,
+  structuralSharing: structuralShareById,
   ...QUERY_CONFIG,
 }));
 projectsQueryAtom.debugLabel = "projectsQueryAtom";
@@ -337,6 +431,7 @@ projectsQueryAtom.debugLabel = "projectsQueryAtom";
 export const labelsQueryAtom = atomWithQuery(() => ({
   queryKey: LABELS_QUERY_KEY,
   queryFn: fetchLabels,
+  structuralSharing: structuralShareById,
   ...QUERY_CONFIG,
 }));
 labelsQueryAtom.debugLabel = "labelsQueryAtom";
