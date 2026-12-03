@@ -334,10 +334,20 @@ export const Section = React.memo(function Section({
   )
 
   const taskListContent = (
-    <div className={cn("py-2", variant === "kanban" && "flex-1 min-h-0 overflow-y-auto py-0")}>
+    <div
+      className={cn(
+        "py-2",
+        variant === "kanban" && "flex flex-col flex-1 min-h-0 overflow-y-auto py-0",
+      )}
+    >
       {tasks.length === 0 ? (
         emptyState || (
-          <div className="min-h-[120px] px-4 flex items-center justify-center text-muted-foreground">
+          <div
+            className={cn(
+              "min-h-[120px] px-4 flex items-center justify-center text-muted-foreground",
+              variant === "kanban" && "flex-1",
+            )}
+          >
             <span className="text-sm">No tasks in this section</span>
           </div>
         )

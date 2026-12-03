@@ -1,11 +1,22 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, act } from "@testing-library/react"
+import { render, act, fireEvent, screen } from "@testing-library/react"
 import { Provider, atom, createStore } from "jotai"
 import type { Project, Task } from "@tasktrove/types/core"
 import { createGroupId, createProjectId, createTaskId } from "@tasktrove/types/id"
 
 const sectionRenderSpy = vi.fn()
+const openSectionDialogSpy = vi.fn()
+
+vi.mock("@tasktrove/atoms/ui/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tasktrove/atoms/ui/navigation")>()
+  return {
+    ...actual,
+    openSectionDialogAtom: atom(null, (_get, _set, options?: { projectId?: string }) => {
+      openSectionDialogSpy(options)
+    }),
+  }
+})
 
 vi.mock("@tasktrove/atoms/data/base/atoms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tasktrove/atoms/data/base/atoms")>()
@@ -64,6 +75,7 @@ vi.mock("@/components/ui/drag-drop/drop-target-element", () => ({
 import { tasksAtom, projectsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { selectedTaskIdAtom } from "@tasktrove/atoms/ui/selection"
 import { updateGlobalViewOptionsAtom } from "@tasktrove/atoms/ui/views"
+import { INBOX_PROJECT_ID } from "@tasktrove/types/constants"
 import { Section } from "@/components/task/section"
 import { KanbanBoard } from "@/components/views/kanban-board"
 import { MaterialCard } from "@/components/ui/custom/material-card"
@@ -71,6 +83,7 @@ import { MaterialCard } from "@/components/ui/custom/material-card"
 describe("Kanban resize, containment, and memoization performance", () => {
   beforeEach(() => {
     sectionRenderSpy.mockClear()
+    openSectionDialogSpy.mockClear()
   })
 
   it("does not re-render Kanban Section columns when side-panel open state or selectedTaskId changes", () => {
@@ -175,13 +188,13 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(containedColumn).not.toBeNull()
   })
 
-  it("uses fixed compact column width (280px) instead of stretching columns with flex-1", () => {
+  it("uses sm:flex-1 sm:min-w-[280px] to fill horizontal space and stretches column body to full vertical height", () => {
     const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174012")
     const sectionA = createGroupId("123e4567-e89b-12d3-a456-426614174022")
     const sectionB = createGroupId("123e4567-e89b-12d3-a456-426614174023")
     const project: Project = {
       id: projectId,
-      name: "Compact Columns",
+      name: "Flex Columns",
       color: "#000000",
       sections: [
         { id: sectionA, type: "section", name: "To Do", color: "#000000", items: [] },
@@ -204,9 +217,64 @@ describe("Kanban resize, containment, and memoization performance", () => {
     expect(columns).toHaveLength(2)
     for (const column of columns) {
       const cls = column.getAttribute("class") ?? ""
-      expect(cls).toContain("sm:w-[280px]")
-      expect(cls).toContain("sm:shrink-0")
-      expect(cls).not.toContain("flex-1")
+      expect(cls).toContain("sm:flex-1")
+      expect(cls).toContain("sm:min-w-[280px]")
+      expect(cls).toContain("h-full")
+      expect(cls).toContain("min-h-0")
+
+      // Empty state / task list container inside Kanban Section must stretch full vertical height
+      const body = column.querySelector('[class*="overflow-y-auto"]')
+      expect(body).not.toBeNull()
+      const bodyCls = body?.getAttribute("class") ?? ""
+      expect(bodyCls).toContain("flex-1")
+      expect(bodyCls).toContain("min-h-0")
+      expect(bodyCls).toContain("flex-col")
     }
+
+    // Row wrapper must stretch to at least full viewport width on sm+ so 2-3 columns fill space
+    const row = columns[0]?.parentElement
+    expect(row?.getAttribute("class") ?? "").toContain("sm:min-w-full")
+  })
+
+  it("renders inline Add Section column trigger in project Kanban view and hides it in Inbox", () => {
+    const projectId = createProjectId("123e4567-e89b-12d3-a456-426614174013")
+    const sectionA = createGroupId("123e4567-e89b-12d3-a456-426614174024")
+    const project: Project = {
+      id: projectId,
+      name: "Work",
+      color: "#000000",
+      sections: [{ id: sectionA, type: "section", name: "To Do", color: "#000000", items: [] }],
+    }
+
+    const store = createStore()
+    store.set(projectsAtom, [project])
+
+    const { rerender } = render(
+      <Provider store={store}>
+        <KanbanBoard project={project} />
+      </Provider>,
+    )
+
+    const addSectionBtn = screen.getByRole("button", { name: /add section/i })
+    expect(addSectionBtn).toBeInTheDocument()
+    expect(addSectionBtn.className).toContain("sm:w-[280px]")
+    expect(addSectionBtn.className).toContain("sm:shrink-0")
+
+    fireEvent.click(addSectionBtn)
+    expect(openSectionDialogSpy).toHaveBeenCalledWith({ projectId })
+
+    const inboxProject: Project = {
+      id: INBOX_PROJECT_ID,
+      name: "Inbox",
+      color: "#000000",
+      sections: [{ id: sectionA, type: "section", name: "Default", color: "#000000", items: [] }],
+    }
+    store.set(projectsAtom, [inboxProject])
+    rerender(
+      <Provider store={store}>
+        <KanbanBoard project={inboxProject} />
+      </Provider>,
+    )
+    expect(screen.queryByRole("button", { name: /add section/i })).not.toBeInTheDocument()
   })
 })
