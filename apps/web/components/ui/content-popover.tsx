@@ -78,12 +78,20 @@ export function ContentPopover(props: ContentPopoverProps) {
   const [initialOpen, setInitialOpen] = useState(false)
 
   if (!activated && !props.open) {
+    const isHoverTrigger = props.triggerMode === "hover"
     return (
       <span
         data-slot="popover-trigger"
         className={cn("inline-flex", props.triggerClassName)}
-        onPointerEnter={() => setActivated(true)}
-        onFocusCapture={() => setActivated(true)}
+        onPointerEnter={
+          isHoverTrigger
+            ? () => {
+                setInitialOpen(true)
+                setActivated(true)
+                props.onOpenChange?.(true)
+              }
+            : undefined
+        }
         onClick={(event) => {
           event.stopPropagation()
           setInitialOpen(true)

@@ -251,6 +251,7 @@ describe("ViewOptionsPopover", () => {
 
   it("renders view mode buttons", () => {
     renderWithJotai(<ViewOptionsPopover />)
+    fireEvent.click(screen.getByTestId("button"))
 
     // Should render all three view mode buttons
     const buttons = screen.getAllByTestId("button")
@@ -259,6 +260,7 @@ describe("ViewOptionsPopover", () => {
 
   it("renders display options switches", () => {
     renderWithJotai(<ViewOptionsPopover />)
+    fireEvent.click(screen.getByTestId("button"))
 
     const switches = screen.getAllByTestId("switch")
     expect(switches.length).toBeGreaterThanOrEqual(3) // Completed tasks, side panel, compact view
@@ -273,6 +275,7 @@ describe("ViewOptionsPopover", () => {
 
   it("calls onAdvancedSearch when advanced search button is clicked", () => {
     renderWithJotai(<ViewOptionsPopover onAdvancedSearch={mockOnAdvancedSearch} />)
+    fireEvent.click(screen.getByTestId("button"))
 
     // Find and click the advanced search button
     const buttons = screen.getAllByTestId("button")
@@ -335,7 +338,7 @@ describe("ViewOptionsPopover", () => {
     // For now, we test the component structure
     renderWithJotai(<ViewOptionsPopover />)
 
-    const trigger = screen.getByTestId("popover-trigger")
+    const trigger = screen.getByTestId("button")
     expect(trigger).toBeInTheDocument()
 
     // The dot would appear when view state is non-default
@@ -346,10 +349,10 @@ describe("ViewOptionsPopover", () => {
     renderWithJotai(<ViewOptionsPopover />)
 
     // Test main trigger button exists and is clickable
-    const buttons = screen.getAllByTestId("button")
-    const triggerButton = buttons[0] // The first button should be the trigger
+    const triggerButton = screen.getByTestId("button")
     expect(triggerButton).toBeInTheDocument()
     expect(triggerButton).not.toBeDisabled()
+    fireEvent.click(triggerButton)
 
     // Test display option switches exist and are interactive
     const switches = screen.getAllByTestId("switch")

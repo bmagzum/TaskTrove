@@ -9,6 +9,7 @@ export default defineConfig(
       setupFiles: ["./test-setup.ts", "./api-test-setup.ts"],
       globals: true,
       pool: "threads",
+      maxWorkers: 4,
       onConsoleLog(log: string, type: "stdout" | "stderr"): boolean | void {
         // Only filter out happy-dom internal teardown abort errors
         const isHappyDomAbort =

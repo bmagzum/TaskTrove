@@ -22,25 +22,33 @@ vi.mock("jotai", async () => {
     ...actual,
     useAtomValue: vi.fn(),
     useSetAtom: vi.fn(),
+    useStore: vi.fn(),
   }
 })
 
 import { useTaskMultiSelectClick } from "./use-task-multi-select"
-import { useAtomValue, useSetAtom } from "jotai"
+import { createStore, useAtomValue, useSetAtom, useStore } from "jotai"
+import { lastSelectedTaskAtom, selectedTaskIdAtom } from "@tasktrove/atoms/ui/selection"
 
 describe("useTaskMultiSelectClick", () => {
   beforeEach(() => {
     const atomValueMock = vi.mocked(useAtomValue)
     const setAtomMock = vi.mocked(useSetAtom)
+    const storeMock = vi.mocked(useStore)
 
     atomValueMock.mockReset()
     setAtomMock.mockReset()
+    storeMock.mockReset()
 
     let callIndex = 0
     atomValueMock.mockImplementation(() => {
       callIndex += 1
       return callIndex === 1 ? jotaiValues.lastSelectedTask : jotaiValues.selectedTaskId
     })
+    const store = createStore()
+    store.set(lastSelectedTaskAtom, jotaiValues.lastSelectedTask)
+    store.set(selectedTaskIdAtom, jotaiValues.selectedTaskId)
+    storeMock.mockReturnValue(store)
     setAtomMock
       .mockReturnValueOnce(jotaiSetters.toggleTaskSelection)
       .mockReturnValueOnce(jotaiSetters.selectRange)

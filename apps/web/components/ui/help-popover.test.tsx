@@ -144,7 +144,7 @@ describe("HelpPopover", () => {
     expect(screen.getByText("Help content")).toBeInTheDocument()
 
     // Close popover by clicking trigger again
-    fireEvent.click(button)
+    fireEvent.click(screen.getByRole("button", { name: /show help/i }))
     expect(screen.queryByText("Help content")).not.toBeInTheDocument()
   })
 

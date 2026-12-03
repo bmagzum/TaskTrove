@@ -110,15 +110,19 @@ export function useTaskMetadataFlash(task?: Task, duration = METADATA_FLASH_DURA
     const assigneeValue = Reflect.get(task, "assignees")
     const assignees = Array.isArray(assigneeValue) ? assigneeValue : []
 
+    const labels = Array.isArray(task.labels) ? task.labels : []
+    const comments = Array.isArray(task.comments) ? task.comments : []
+    const subtasks = Array.isArray(task.subtasks) ? task.subtasks : []
+
     return {
       schedule: [task.dueDate, task.dueTime, task.recurring, task.recurringMode]
         .map((value) => String(value ?? ""))
         .join("|"),
       priority: String(task.priority),
       project: String(task.projectId ?? "none"),
-      labels: [...task.labels].sort().join("|"),
-      comments: String(task.comments.length),
-      subtasks: `${task.subtasks.length}:${task.subtasks.filter((s) => s.completed).length}`,
+      labels: [...labels].sort().join("|"),
+      comments: String(comments.length),
+      subtasks: `${subtasks.length}:${subtasks.filter((s) => s.completed).length}`,
       assignees: assignees.slice().sort().join("|"),
     }
   }, [task])

@@ -13,7 +13,7 @@ import { taskByIdAtom } from "@tasktrove/atoms/ui/selection"
 import { quickAddTaskAtom, updateQuickAddTaskAtom } from "@tasktrove/atoms/ui/dialogs"
 import type { Task, TaskComment } from "@tasktrove/types/core"
 import type { CreateTaskRequest } from "@tasktrove/types/api-requests"
-import { createCommentId, createTaskId } from "@tasktrove/types/id"
+import { createCommentId, createTaskId, TaskIdSchema } from "@tasktrove/types/id"
 import { useTranslation } from "@tasktrove/i18n"
 import { createScrollToBottom } from "@tasktrove/dom-utils"
 import { CommentItem } from "./comment-item"
@@ -46,8 +46,9 @@ export function CommentContent({
   const { t } = useTranslation("task")
 
   const isNewTask = !taskId && !legacyTask
+  const parsedTaskId = taskId && !legacyTask ? TaskIdSchema.safeParse(taskId) : undefined
   const taskFromStore = useAtomValue(
-    taskId && !legacyTask ? taskByIdAtom(createTaskId(taskId)) : EMPTY_TASK_ATOM,
+    parsedTaskId?.success ? taskByIdAtom(parsedTaskId.data) : EMPTY_TASK_ATOM,
   )
   const currentUser = useAtomValue(userAtom)
   const updateTask = useSetAtom(updateTaskAtom)

@@ -207,6 +207,10 @@ describe("PageFooter Popover Tests", () => {
       const atomString = atom?.toString?.() || ""
       callOrder.push(atomString)
       // Return values based on atom string matching
+      if (atomString.includes("taskByIdAtom:")) {
+        const id = atomString.split("taskByIdAtom:")[1]
+        return [...completedTasks, ...dueTodayTasks].find((t) => t.id === id)
+      }
       if (atomString.includes("tasksAtom")) {
         return [...completedTasks, ...dueTodayTasks]
       }

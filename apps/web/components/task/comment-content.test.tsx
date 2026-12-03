@@ -30,15 +30,21 @@ vi.mock("jotai", () => ({
     return vi.fn()
   }),
   useAtomValue: vi.fn((atom: { toString: () => string }) => {
-    if (atom.toString().includes("tasksAtom")) return mockAllTasks
-    if (atom.toString().includes("quickAddTaskAtom")) return mockNewTask
-    if (atom.toString().includes("userAtom"))
+    const atomStr = atom.toString()
+    if (atomStr.includes("taskByIdAtom:")) {
+      const id = atomStr.split("taskByIdAtom:")[1]
+      return mockAllTasks.find((t) => t.id === id)
+    }
+    if (atomStr.includes("mockAtom")) return undefined
+    if (atomStr.includes("tasksAtom")) return mockAllTasks
+    if (atomStr.includes("quickAddTaskAtom")) return mockNewTask
+    if (atomStr.includes("userAtom"))
       return {
         id: createUserId(DEFAULT_UUID),
         username: "testuser",
         password: "testpassword",
       }
-    if (atom.toString().includes("settings")) return DEFAULT_USER_SETTINGS
+    if (atomStr.includes("settings")) return DEFAULT_USER_SETTINGS
     return []
   }),
   atom: vi.fn((value) => ({ init: value, toString: () => "mockAtom" })),

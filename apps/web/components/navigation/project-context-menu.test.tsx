@@ -169,6 +169,11 @@ vi.mock("jotai", async (importOriginal) => {
     useAtom: vi.fn(),
     useAtomValue: vi.fn(),
     useSetAtom: vi.fn(),
+    useStore: vi.fn(() => ({
+      get: (atom: Parameters<typeof useAtomValue>[0]) => vi.mocked(useAtomValue)(atom),
+      set: vi.fn(),
+      sub: vi.fn(),
+    })),
     atom: vi.fn((value) => ({
       init: value,
       toString: () => `mockAtom(${JSON.stringify(value)})`,
