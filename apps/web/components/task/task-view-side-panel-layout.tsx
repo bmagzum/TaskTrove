@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, type ReactNode } from "react"
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { TaskSidePanel } from "@/components/task/task-side-panel"
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/resizable"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
-import { selectedTaskAtom } from "@tasktrove/atoms/ui/selection"
+import { hasSelectedTaskAtom } from "@tasktrove/atoms/ui/selection"
 import {
   currentViewStateAtom,
   resetSidePanelStateAtom,
@@ -41,7 +41,7 @@ export function TaskViewSidePanelLayout({
   applyContentPadding = false,
 }: SidePanelLayoutProps) {
   const { showSidePanel } = useAtomValue(currentViewStateAtom)
-  const selectedTask = useAtomValue(selectedTaskAtom)
+  const hasSelectedTask = useAtomValue(hasSelectedTaskAtom)
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom)
   const effectiveSidePanelWidth = Math.min(
     SIDE_PANEL_WIDTH_MAX,
@@ -55,13 +55,12 @@ export function TaskViewSidePanelLayout({
   const latestDraggedWidthRef = useRef<number | null>(null)
 
   // Panel is open only when the user wants it visible AND there is a selected task
-  const isPanelOpen = showSidePanel && Boolean(selectedTask)
+  const isPanelOpen = showSidePanel && hasSelectedTask
 
-  // Update panel layout when panel state or width changes (desktop only)
-  useEffect(() => {
+  // Update panel layout synchronously before paint when panel state or width changes (desktop only)
+  useLayoutEffect(() => {
     if (isMobile || isUserDraggingRef.current) return undefined
 
-    let frame: number | null = null
     const group = panelGroupRef.current
     const hasSetLayout = (group: unknown): group is { setLayout: (sizes: number[]) => void } =>
       group !== null &&
@@ -75,24 +74,17 @@ export function TaskViewSidePanelLayout({
       return undefined
     }
 
-    frame = window.requestAnimationFrame(() => {
-      if (isUserDraggingRef.current) return
-      const mainSize = isPanelOpen ? 100 - effectiveSidePanelWidth : 100
-      const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
-      try {
-        groupWithLayout.setLayout([mainSize, panelSize])
-      } catch (error) {
-        if (process.env.NODE_ENV !== "production") {
-          console.warn("Failed to update side panel layout", error)
-        }
-      }
-    })
-
-    return () => {
-      if (frame) {
-        window.cancelAnimationFrame(frame)
+    const mainSize = isPanelOpen ? 100 - effectiveSidePanelWidth : 100
+    const panelSize = isPanelOpen ? effectiveSidePanelWidth : 0
+    try {
+      groupWithLayout.setLayout([mainSize, panelSize])
+    } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("Failed to update side panel layout", error)
       }
     }
+
+    return undefined
   }, [isPanelOpen, effectiveSidePanelWidth, isMobile])
 
   const handleClosePanel = useCallback(() => {
@@ -148,16 +140,8 @@ export function TaskViewSidePanelLayout({
     )
   }
 
-  // When closed, render only the main content so the right side panel never mounts
-  // or flashes open during SSR/hydration before collapsing.
-  if (!isPanelOpen) {
-    return (
-      <div className={cn("flex flex-col h-full overflow-hidden", rootClassName)}>
-        <div className={cn("h-full", contentClasses)}>{children}</div>
-      </div>
-    )
-  }
-
+  // Keep ResizablePanelGroup mounted on desktop so opening/closing the side panel
+  // never unmounts or remounts the main view children.
   const desktopLayout = (
     <div className={cn("flex flex-col h-full overflow-hidden", rootClassName)}>
       <ResizablePanelGroup
@@ -167,19 +151,24 @@ export function TaskViewSidePanelLayout({
         onLayout={handlePanelResize}
       >
         <ResizablePanel
-          defaultSize={100 - effectiveSidePanelWidth}
+          defaultSize={isPanelOpen ? 100 - effectiveSidePanelWidth : 100}
           minSize={20}
-          maxSize={100 - SIDE_PANEL_WIDTH_MIN}
+          maxSize={isPanelOpen ? 100 - SIDE_PANEL_WIDTH_MIN : 100}
         >
           <div className={cn("h-full", contentClasses)}>{children}</div>
         </ResizablePanel>
-        <ResizableHandle withHandle={false} onDragging={handleDraggingChange} />
+        <ResizableHandle
+          withHandle={false}
+          onDragging={handleDraggingChange}
+          className={isPanelOpen ? undefined : "hidden"}
+        />
         <ResizablePanel
-          defaultSize={effectiveSidePanelWidth}
-          minSize={SIDE_PANEL_WIDTH_MIN}
-          maxSize={SIDE_PANEL_WIDTH_MAX}
+          defaultSize={isPanelOpen ? effectiveSidePanelWidth : 0}
+          minSize={isPanelOpen ? SIDE_PANEL_WIDTH_MIN : 0}
+          maxSize={isPanelOpen ? SIDE_PANEL_WIDTH_MAX : 0}
+          className={isPanelOpen ? undefined : "hidden"}
         >
-          <div className="h-full">{renderSidePanel("resizable")}</div>
+          <div className="h-full">{isPanelOpen ? renderSidePanel("resizable") : null}</div>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

@@ -46,7 +46,11 @@ import {
   setViewOptionsAtom,
   updateGlobalViewOptionsAtom,
 } from "@tasktrove/atoms/ui/views"
-import { selectedTaskAtom, selectedTaskIdAtom } from "@tasktrove/atoms/ui/selection"
+import {
+  hasSelectedTaskAtom,
+  selectedTaskAtom,
+  selectedTaskIdAtom,
+} from "@tasktrove/atoms/ui/selection"
 import type { Task } from "@tasktrove/types/core"
 import { createTaskId } from "@tasktrove/types/id"
 
@@ -92,11 +96,13 @@ vi.mock("@/components/ui/resizable", () => {
     ResizablePanel: ({
       children,
       defaultSize,
+      className,
     }: {
       children: React.ReactNode
       defaultSize?: number
+      className?: string
     }) => (
-      <div data-testid="resizable-panel" data-default-size={defaultSize}>
+      <div data-testid="resizable-panel" data-default-size={defaultSize} className={className}>
         {children}
       </div>
     ),
@@ -189,6 +195,7 @@ describe("Sidebar & Side Panel Persistence", () => {
     const baseGet = store1.get.bind(store1)
     vi.spyOn(store1, "get").mockImplementation((atom) => {
       if (atom === selectedTaskAtom) return MOCK_TASK
+      if (atom === hasSelectedTaskAtom) return true
       return baseGet(atom)
     })
 
@@ -220,6 +227,7 @@ describe("Sidebar & Side Panel Persistence", () => {
     const baseGet2 = store2.get.bind(store2)
     vi.spyOn(store2, "get").mockImplementation((atom) => {
       if (atom === selectedTaskAtom) return MOCK_TASK
+      if (atom === hasSelectedTaskAtom) return true
       return baseGet2(atom)
     })
     render(<TestLayout store={store2} />)
@@ -274,6 +282,9 @@ describe("Sidebar & Side Panel Persistence", () => {
       if (atom === selectedTaskAtom) {
         return baseGet1(selectedTaskIdAtom) ? MOCK_TASK : null
       }
+      if (atom === hasSelectedTaskAtom) {
+        return Boolean(baseGet1(selectedTaskIdAtom))
+      }
       return baseGet1(atom)
     })
 
@@ -307,6 +318,8 @@ describe("Sidebar & Side Panel Persistence", () => {
 
     expect(screen.getByText("Main Content")).toBeInTheDocument()
     expect(screen.queryByTestId("mock-task-side-panel")).not.toBeInTheDocument()
-    expect(screen.queryByTestId("resizable-group")).not.toBeInTheDocument()
+    const panels = screen.getAllByTestId("resizable-panel")
+    expect(panels[1]).toHaveAttribute("data-default-size", "0")
+    expect(panels[1]).toHaveClass("hidden")
   })
 })

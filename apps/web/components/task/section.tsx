@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import React, { useCallback } from "react"
+import { atom, type Atom, useAtomValue, useSetAtom } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { projectAtoms, updateProjectsAtom } from "@tasktrove/atoms/core/projects"
 import { taskAtoms, updateTasksAtom } from "@tasktrove/atoms/core/tasks"
 import { stopEditingSectionAtom, currentRouteContextAtom } from "@tasktrove/atoms/ui/navigation"
@@ -55,7 +56,33 @@ interface SectionProps {
 // Re-exported for tests; implementation lives in @tasktrove/dom-utils
 export { calculateTargetSectionItems }
 
-export function Section({
+// Only subscribe Section to selectedTaskIdAtom when taskFocusVisibilityAtom is active
+// so normal task selection / side-panel opens do not re-render every Kanban column.
+function createFocusedSelectedTaskIdAtom(): Atom<TaskId | null> | undefined {
+  return atom((get) => (get(taskFocusVisibilityAtom) ? get(selectedTaskIdAtom) : null))
+}
+const maybeFocusedSelectedTaskIdAtom = createFocusedSelectedTaskIdAtom()
+if (maybeFocusedSelectedTaskIdAtom) {
+  maybeFocusedSelectedTaskIdAtom.debugLabel = "selectedTaskIdAtom"
+}
+const focusedSelectedTaskIdAtom = maybeFocusedSelectedTaskIdAtom ?? selectedTaskIdAtom
+
+// Ignore showSidePanel changes so opening/closing the side panel does not re-render columns.
+const sectionViewStateAtom = selectAtom(
+  currentViewStateAtom,
+  (state) => state,
+  (a, b) =>
+    a.viewMode === b.viewMode &&
+    a.compactView === b.compactView &&
+    a.showCompleted === b.showCompleted &&
+    a.sortBy === b.sortBy &&
+    a.sortDirection === b.sortDirection &&
+    a.groupBy === b.groupBy &&
+    a.searchQuery === b.searchQuery,
+)
+sectionViewStateAtom.debugLabel = "currentViewStateAtom"
+
+export const Section = React.memo(function Section({
   sectionId,
   projectId,
   droppableId,
@@ -71,12 +98,12 @@ export function Section({
   const getProjectById = useAtomValue(projectAtoms.derived.projectById)
   const project = getProjectById(projectId)
   const getOrderedTasksForSection = useAtomValue(taskAtoms.derived.orderedTasksBySection)
-  const currentViewState = useAtomValue(currentViewStateAtom)
+  const currentViewState = useAtomValue(sectionViewStateAtom)
   const routeContext = useAtomValue(currentRouteContextAtom)
   const taskById = useAtomValue(taskAtoms.derived.taskById)
   const collapsedSections = useAtomValue(collapsedSectionsAtom)
   const focusVisibility = useAtomValue(taskFocusVisibilityAtom)
-  const selectedTaskId = useAtomValue(selectedTaskIdAtom)
+  const selectedTaskId = useAtomValue(focusedSelectedTaskIdAtom)
   const toggleSectionCollapse = useSetAtom(toggleSectionCollapseAtom)
   const addTaskToSection = useAddTaskToSection()
 
@@ -366,4 +393,4 @@ export function Section({
       </DropTargetElement>
     </div>
   )
-}
+})

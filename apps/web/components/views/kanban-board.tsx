@@ -1,5 +1,6 @@
 "use client"
 
+import React from "react"
 import { SelectionToolbar } from "@/components/task/selection-toolbar"
 import { ProjectViewToolbar } from "@/components/task/project-view-toolbar"
 import { Section } from "@/components/task/section"
@@ -10,7 +11,7 @@ interface KanbanBoardProps {
   project?: Project
 }
 
-export function KanbanBoard({ project }: KanbanBoardProps) {
+export const KanbanBoard = React.memo(function KanbanBoard({ project }: KanbanBoardProps) {
   // Calculate responsive column classes based on number of columns
   const getColumnClasses = () => {
     const columnCount = project?.sections.length || 0
@@ -33,7 +34,7 @@ export function KanbanBoard({ project }: KanbanBoardProps) {
         <ProjectViewToolbar />
 
         {/* Scrollable Kanban Columns */}
-        <div className="flex-1 min-h-0 overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-x-auto [contain:layout_style]">
           <div
             className={`pb-3 flex flex-col sm:flex-row gap-2 h-full min-h-0 ${(project?.sections.length || 0) <= 1 ? "" : "sm:min-w-max"}`}
           >
@@ -45,7 +46,7 @@ export function KanbanBoard({ project }: KanbanBoardProps) {
                 sectionId={section.id}
                 projectId={project.id}
                 droppableId={`kanban-${project.id}-section-${index}`}
-                wrapperClassName={`${getColumnClasses()} flex min-w-60 flex-col rounded-lg border bg-muted dark:bg-background flex-1 h-full min-h-0 overflow-hidden`}
+                wrapperClassName={`${getColumnClasses()} flex min-w-60 flex-col rounded-lg border bg-muted dark:bg-background flex-1 h-full min-h-0 overflow-hidden [contain:layout_style]`}
               />
             ))}
           </div>
@@ -53,4 +54,4 @@ export function KanbanBoard({ project }: KanbanBoardProps) {
       </div>
     </TaskViewSidePanelLayout>
   )
-}
+})

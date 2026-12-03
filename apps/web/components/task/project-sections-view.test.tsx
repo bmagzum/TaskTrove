@@ -65,6 +65,7 @@ vi.mock("@/lib/atoms/core/base", () => ({
 
 vi.mock("@tasktrove/atoms/ui/selection", () => ({
   selectedTaskAtom: { debugLabel: "selectedTaskAtom" },
+  hasSelectedTaskAtom: { debugLabel: "hasSelectedTaskAtom" },
   selectedTasksAtom: { debugLabel: "selectedTasksAtom" },
   selectedTaskIdAtom: { debugLabel: "selectedTaskIdAtom" },
   clearSelectedTasksAtom: { debugLabel: "clearSelectedTasksAtom" },
@@ -686,6 +687,8 @@ describe("ProjectSectionsView", () => {
             return []
           case "selectedTaskAtom":
             return null
+          case "hasSelectedTaskAtom":
+            return Boolean(overrides.selectedTaskAtom)
           case "selectedTaskIdAtom":
             return null
           case "sidePanelWidthAtom":
