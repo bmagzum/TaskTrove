@@ -33,7 +33,7 @@ import { addDays } from "date-fns"
 import type { Task } from "@tasktrove/types/core"
 import type { CreateTaskRequest } from "@tasktrove/types/api-requests"
 import type { TaskId } from "@tasktrove/types/id"
-import type { WeekStartsOn } from "@tasktrove/types/settings"
+import { getOrderedWeekdays, normalizeWeekStartsOn } from "@/lib/calendar/weekdays"
 import {
   formatTaskDateTime,
   formatTimeOfDay,
@@ -230,11 +230,8 @@ export function TaskScheduleContent({
     return "weekday" // weekday or calendar day
   })
 
-  const weekStartsOnSetting = settings.uiSettings.weekStartsOn
-  const weekStartsOn: WeekStartsOn =
-    typeof weekStartsOnSetting === "number" && [0, 1, 2, 3, 4, 5, 6].includes(weekStartsOnSetting)
-      ? weekStartsOnSetting
-      : 0
+  const weekStartsOn = normalizeWeekStartsOn(settings.uiSettings.weekStartsOn)
+  const orderedWeekdays = useMemo(() => getOrderedWeekdays(weekStartsOn), [weekStartsOn])
   const showWeekNumber = Boolean(settings.uiSettings.showWeekNumber)
 
   // Time selection state
@@ -1585,24 +1582,24 @@ export function TaskScheduleContent({
 
                     {/* Weekday grid */}
                     <div className="grid grid-cols-7 gap-1 mb-3">
-                      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => (
+                      {orderedWeekdays.map((day) => (
                         <Button
-                          key={day}
-                          variant={selectedWeekdays.includes(index) ? "default" : "outline"}
+                          key={day.value}
+                          variant={selectedWeekdays.includes(day.value) ? "default" : "outline"}
                           size="sm"
                           className={`h-8 w-8 p-0 text-xs ${
-                            selectedWeekdays.includes(index)
+                            selectedWeekdays.includes(day.value)
                               ? "bg-primary text-primary-foreground"
                               : "hover:bg-gray-100 dark:hover:bg-gray-800"
                           }`}
                           onClick={() => {
-                            const newSelection = selectedWeekdays.includes(index)
-                              ? selectedWeekdays.filter((d) => d !== index)
-                              : [...selectedWeekdays, index].sort((a, b) => a - b)
+                            const newSelection = selectedWeekdays.includes(day.value)
+                              ? selectedWeekdays.filter((d) => d !== day.value)
+                              : [...selectedWeekdays, day.value].sort((a, b) => a - b)
                             setSelectedWeekdays(newSelection)
                           }}
                         >
-                          {day}
+                          {day.shortLabel}
                         </Button>
                       ))}
                     </div>
@@ -1806,15 +1803,10 @@ export function TaskScheduleContent({
                         </Select>
                         {customPatternType === "weekday" && (
                           <MultiSelect
-                            options={[
-                              { value: 0, label: "Sunday" },
-                              { value: 1, label: "Monday" },
-                              { value: 2, label: "Tuesday" },
-                              { value: 3, label: "Wednesday" },
-                              { value: 4, label: "Thursday" },
-                              { value: 5, label: "Friday" },
-                              { value: 6, label: "Saturday" },
-                            ]}
+                            options={orderedWeekdays.map((day) => ({
+                              value: day.value,
+                              label: day.longLabel,
+                            }))}
                             value={customWeekdays}
                             onValueChange={setCustomWeekdays}
                             className="h-8 w-28 text-sm"

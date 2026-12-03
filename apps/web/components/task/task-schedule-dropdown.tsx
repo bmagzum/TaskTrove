@@ -14,6 +14,7 @@ import { Calendar as CalendarIcon } from "lucide-react"
 import { useAtomValue } from "jotai"
 import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { formatDateDisplay } from "@/lib/utils/task-date-formatter"
+import { normalizeWeekStartsOn } from "@/lib/calendar/weekdays"
 import type { TaskId } from "@tasktrove/types/id"
 
 interface Task {
@@ -33,6 +34,7 @@ export function TaskScheduleDropdown({ task, onSchedule, children }: TaskSchedul
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(task.dueDate)
   const settings = useAtomValue(settingsAtom)
   const preferDayMonthFormat = Boolean(settings.general.preferDayMonthFormat)
+  const weekStartsOn = normalizeWeekStartsOn(settings.uiSettings.weekStartsOn)
 
   // Sync local selection whenever the dialog opens for a different task or the
   // task's due date changes. Without this, the calendar keeps showing whatever
@@ -113,6 +115,7 @@ export function TaskScheduleDropdown({ task, onSchedule, children }: TaskSchedul
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
+                weekStartsOn={weekStartsOn}
                 className="rounded-md border"
               />
             </div>

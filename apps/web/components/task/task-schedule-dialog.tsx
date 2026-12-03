@@ -8,6 +8,7 @@ import { Clock } from "lucide-react"
 import { useAtomValue } from "jotai"
 import { settingsAtom } from "@tasktrove/atoms/data/base/atoms"
 import { formatDateDisplay } from "@/lib/utils/task-date-formatter"
+import { normalizeWeekStartsOn } from "@/lib/calendar/weekdays"
 import type { TaskId } from "@tasktrove/types/id"
 
 interface Task {
@@ -27,6 +28,7 @@ export function TaskScheduleDialog({ task, isOpen, onClose, onSchedule }: TaskSc
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(task?.dueDate)
   const settings = useAtomValue(settingsAtom)
   const preferDayMonthFormat = Boolean(settings.general.preferDayMonthFormat)
+  const weekStartsOn = normalizeWeekStartsOn(settings.uiSettings.weekStartsOn)
 
   // Keep calendar in sync when the dialog opens for a different task or when the
   // task's due date changes. Otherwise the calendar can stay on the previously
@@ -117,6 +119,7 @@ export function TaskScheduleDialog({ task, isOpen, onClose, onSchedule }: TaskSc
               mode="single"
               selected={selectedDate}
               onSelect={setSelectedDate}
+              weekStartsOn={weekStartsOn}
               className="rounded-md border"
             />
           </div>
