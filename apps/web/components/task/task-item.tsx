@@ -339,6 +339,8 @@ interface TaskItemProps {
   sortedTaskIds?: TaskId[] // Array of task IDs in display order for range selection
 }
 
+const nullQuickAddTaskAtom = atom<null>(null)
+
 export const TaskItem = React.memo(function TaskItem({
   taskId,
   className,
@@ -384,8 +386,8 @@ export const TaskItem = React.memo(function TaskItem({
   const handleMultiSelectClick = useTaskMultiSelectClick()
   const addLabelAndWaitForRealId = useSetAtom(addLabelAndWaitForRealIdAtom)
 
-  // Quick-add atoms for subtask handling in new tasks
-  const quickAddTask = useAtomValue(quickAddTaskAtom)
+  // Quick-add atoms for subtask handling in new tasks (only subscribe when variant === "subtask")
+  const quickAddTask = useAtomValue(variant === "subtask" ? quickAddTaskAtom : nullQuickAddTaskAtom)
   const updateQuickAddTask = useSetAtom(updateQuickAddTaskAtom)
   const setShowQuickAdd = useSetAtom(showQuickAddAtom)
 
@@ -396,7 +398,7 @@ export const TaskItem = React.memo(function TaskItem({
   if (!task && variant === "subtask") {
     // Get parent task from either prop or quick-add atom
     const parent = parentTask || quickAddTask
-    const subtask = parent.subtasks?.find((s) => String(s.id) === String(taskId))
+    const subtask = parent?.subtasks?.find((s) => String(s.id) === String(taskId))
     if (subtask) {
       // Convert Subtask to Task-like object for rendering
       task = {
@@ -478,7 +480,7 @@ export const TaskItem = React.memo(function TaskItem({
     if (variant !== "subtask") return
 
     const parent = parentTask || quickAddTask
-    if (!parent.subtasks) return
+    if (!parent?.subtasks) return
 
     const updatedSubtasks = parent.subtasks.map((subtask) =>
       String(subtask.id) === String(task.id)
@@ -493,7 +495,7 @@ export const TaskItem = React.memo(function TaskItem({
     if (variant !== "subtask") return
 
     const parent = parentTask || quickAddTask
-    if (!parent.subtasks) return
+    if (!parent?.subtasks) return
 
     const updatedSubtasks = parent.subtasks.filter(
       (subtask) => String(subtask.id) !== String(task.id),
@@ -506,7 +508,7 @@ export const TaskItem = React.memo(function TaskItem({
     if (variant !== "subtask") return
 
     const parent = parentTask || quickAddTask
-    if (!parent.subtasks) return
+    if (!parent?.subtasks) return
 
     const updatedSubtasks = parent.subtasks.map((subtask) =>
       String(subtask.id) === String(task.id) ? { ...subtask, title: newTitle.trim() } : subtask,
@@ -519,7 +521,7 @@ export const TaskItem = React.memo(function TaskItem({
     if (variant !== "subtask") return
 
     const parent = parentTask || quickAddTask
-    if (!parent.subtasks) return
+    if (!parent?.subtasks) return
 
     const updatedSubtasks = parent.subtasks.map((subtask) =>
       String(subtask.id) === String(task.id)
@@ -1500,7 +1502,7 @@ export const TaskItem = React.memo(function TaskItem({
   if (variant === "subtask") {
     // Get current subtask's estimation from parent
     const parent = parentTask || quickAddTask
-    const currentSubtask = parent.subtasks?.find((s) => String(s.id) === String(taskId))
+    const currentSubtask = parent?.subtasks?.find((s) => String(s.id) === String(taskId))
     const currentEstimation = currentSubtask?.estimation || 0
 
     return (

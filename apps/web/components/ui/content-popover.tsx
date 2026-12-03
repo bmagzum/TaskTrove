@@ -73,7 +73,33 @@ function notifyMobileDrawerState() {
   )
 }
 
-export function ContentPopover({
+export function ContentPopover(props: ContentPopoverProps) {
+  const [activated, setActivated] = useState(Boolean(props.open))
+  const [initialOpen, setInitialOpen] = useState(false)
+
+  if (!activated && !props.open) {
+    return (
+      <span
+        data-slot="popover-trigger"
+        className={cn("inline-flex", props.triggerClassName)}
+        onPointerEnter={() => setActivated(true)}
+        onFocusCapture={() => setActivated(true)}
+        onClick={(event) => {
+          event.stopPropagation()
+          setInitialOpen(true)
+          setActivated(true)
+          props.onOpenChange?.(true)
+        }}
+      >
+        {props.children}
+      </span>
+    )
+  }
+
+  return <ContentPopoverInner {...props} initialOpen={initialOpen} />
+}
+
+function ContentPopoverInner({
   children,
   content,
   className,
@@ -82,6 +108,7 @@ export function ContentPopover({
   side = "bottom",
   onOpenChange,
   open,
+  initialOpen = false,
   exclusive = true,
   triggerMode,
   debounceDelay = 200,
@@ -102,8 +129,8 @@ export function ContentPopover({
   drawerMaxHeightClass,
   drawerActions,
   drawerSnapPoints,
-}: ContentPopoverProps) {
-  const [internalHoverState, setInternalHoverState] = useState(false)
+}: ContentPopoverProps & { initialOpen?: boolean }) {
+  const [internalHoverState, setInternalHoverState] = useState(initialOpen)
   const [hasFocusedElement, setHasFocusedElement] = useState(false)
   const settings = useAtomValue(settingsAtom)
   const [isTouchPointer, setIsTouchPointer] = useState(false)

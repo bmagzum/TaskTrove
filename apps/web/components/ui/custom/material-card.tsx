@@ -100,7 +100,7 @@ export function MaterialCard({
       selected && selectedStyles,
     ),
     calendar: calendarStyles,
-    subtask: cn(baseStyles, "duration-200", "p-2 rounded-lg"),
+    subtask: cn(baseStyles, "duration-200", "p-2 rounded-lg transition-all"),
   }
 
   return (

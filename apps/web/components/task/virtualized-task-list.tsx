@@ -262,9 +262,7 @@ export function VirtualizedTaskList({
                   // layoutId preserves smooth motion across remounts.
                   layoutId={task.id}
                   data-index={index}
-                  ref={(node) => {
-                    virtualizer.measureElement(node)
-                  }}
+                  ref={virtualizer.measureElement}
                   initial={false}
                   animate={{
                     opacity: 1,
