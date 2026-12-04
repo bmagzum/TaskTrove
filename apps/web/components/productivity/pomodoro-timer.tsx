@@ -226,14 +226,15 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
       resumePomodoro()
       return
     }
-    setNow(Date.now())
-    setState({
-      ...state,
+    const nowMs = Date.now()
+    setNow(nowMs)
+    setState((prev) => ({
+      ...prev,
       isRunning: true,
-      startTime: Date.now(),
-      taskId: activeTaskId,
-      taskTitle: linkedTask?.title ?? taskTitle ?? state.taskTitle,
-    })
+      startTime: nowMs,
+      taskId: prev.taskId ?? activeTaskId,
+      taskTitle: linkedTask?.title ?? taskTitle ?? prev.taskTitle,
+    }))
   }
 
   const handleStopAndLog = () => {
