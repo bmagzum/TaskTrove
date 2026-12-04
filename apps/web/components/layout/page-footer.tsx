@@ -191,14 +191,14 @@ function PomodoroFooterTrigger() {
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 shrink-0">
       <Button
         variant="ghost"
         size="sm"
         onClick={() => setShowPomodoro(true)}
         aria-label="Open Pomodoro Timer"
         title="Open Pomodoro Timer (Ctrl/Cmd + Shift + P)"
-        className="flex items-center gap-1.5 h-auto px-2 py-1 hover:bg-transparent hover:text-foreground text-muted-foreground cursor-pointer"
+        className="flex items-center gap-1.5 h-auto px-2 py-1 hover:bg-transparent hover:text-foreground text-muted-foreground whitespace-nowrap cursor-pointer"
       >
         <Timer className={isRunning ? "size-4 text-primary" : "size-4"} />
         <span
@@ -246,10 +246,10 @@ export function PageFooter({ className }: PageFooterProps) {
 
   return (
     <div
-      className={`bg-background border-t border-muted-foreground/60 px-4 py-2 flex items-center justify-between text-sm ${className}`}
+      className={`bg-background border-t border-muted-foreground/60 px-2 sm:px-4 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm min-w-0 overflow-x-hidden ${className ?? ""}`}
     >
       {/* Left: Task counts */}
-      <div className="flex items-center gap-4 text-muted-foreground">
+      <div className="flex items-center gap-2 sm:gap-4 text-muted-foreground min-w-0 flex-1">
         <ContentPopover
           content={
             <TaskListContent
@@ -267,13 +267,13 @@ export function PageFooter({ className }: PageFooterProps) {
             variant="ghost"
             size="sm"
             aria-label={t("footer.completedToday", "Completed Today")}
-            className="flex items-center gap-1 h-auto px-0 py-0 hover:bg-transparent hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 h-auto px-0 py-0 hover:bg-transparent hover:text-foreground cursor-pointer min-w-0"
           >
-            <CheckCircle className="size-4" />
-            <span className="font-medium text-foreground">
+            <CheckCircle className="size-4 shrink-0" />
+            <span className="font-medium text-foreground shrink-0">
               {Array.isArray(completedTasksToday) ? completedTasksToday.length : 0}
             </span>{" "}
-            {t("footer.completedTodayLabel", "completed today")}
+            <span className="truncate">{t("footer.completedTodayLabel", "completed today")}</span>
           </Button>
         </ContentPopover>
 
@@ -296,17 +296,17 @@ export function PageFooter({ className }: PageFooterProps) {
             variant="ghost"
             size="sm"
             aria-label={t("footer.dueToday", "Due Today")}
-            className="flex items-center gap-1 h-auto px-0 py-0 hover:bg-transparent hover:text-foreground cursor-pointer"
+            className="flex items-center gap-1 h-auto px-0 py-0 hover:bg-transparent hover:text-foreground cursor-pointer min-w-0"
           >
-            <Calendar className="size-4" />
-            <span className="font-medium text-foreground">{dueTodayCount}</span>{" "}
-            {t("footer.dueTodayLabel", "due today")}
+            <Calendar className="size-4 shrink-0" />
+            <span className="font-medium text-foreground shrink-0">{dueTodayCount}</span>{" "}
+            <span className="truncate">{t("footer.dueTodayLabel", "due today")}</span>
           </Button>
         </ContentPopover>
       </div>
 
       {/* Right: Pomodoro & Focus timers */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         <PomodoroFooterTrigger />
         <FocusTimerDisplay />
       </div>

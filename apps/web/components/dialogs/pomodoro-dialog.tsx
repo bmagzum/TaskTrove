@@ -15,7 +15,7 @@ export function PomodoroDialog() {
 
   return (
     <Dialog open={open} onOpenChange={closePomodoro}>
-      <DialogContent className="sm:max-w-lg border-0 p-0 w-fit">
+      <DialogContent className="sm:max-w-lg border-0 p-0 w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:w-fit">
         <DialogHeader>
           <VisuallyHidden>
             <DialogTitle>

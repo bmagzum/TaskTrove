@@ -272,7 +272,7 @@ export function PomodoroTimer({ taskId, taskTitle, onSessionComplete }: Pomodoro
   }
 
   return (
-    <div className="w-[340px] sm:w-[390px] p-6 space-y-5 bg-card rounded-lg">
+    <div className="w-full max-w-[calc(100vw-1rem)] sm:w-[390px] p-4 sm:p-6 space-y-5 bg-card rounded-lg">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">

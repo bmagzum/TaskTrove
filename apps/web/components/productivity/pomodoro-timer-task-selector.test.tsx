@@ -111,4 +111,20 @@ describe("PomodoroTimer task selector overflow & truncation", () => {
     expect(trigger).toHaveAttribute("title", LONG_TITLE)
     expect(trigger.textContent).toContain(LONG_TITLE)
   })
+
+  it("uses viewport-bounded width on mobile instead of fixed 340px width", () => {
+    const store = createStore()
+    const { container } = render(
+      <Provider store={store}>
+        <PomodoroTimer />
+      </Provider>,
+    )
+
+    const root = container.firstElementChild
+    expect(root).not.toBeNull()
+    const cls = root?.getAttribute("class") ?? ""
+    expect(cls).toContain("w-full")
+    expect(cls).toContain("max-w-[calc(100vw-1rem)]")
+    expect(cls).not.toContain("w-[340px]")
+  })
 })

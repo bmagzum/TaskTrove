@@ -421,4 +421,23 @@ describe("PageFooter Popover Tests", () => {
     // But the toggle task should have been called
     expect(mockToggleTask).toHaveBeenCalledWith(TEST_TASK_ID_1)
   })
+
+  it("constrains footer and Pomodoro trigger container for narrow mobile viewports", async () => {
+    await setupMocks({ completedTasks: [], dueTodayTasks: [] })
+
+    const { container } = render(<PageFooter />)
+    const footerRoot = container.firstElementChild
+    expect(footerRoot).not.toBeNull()
+    const rootCls = footerRoot?.getAttribute("class") ?? ""
+    expect(rootCls).toContain("min-w-0")
+    expect(rootCls).toContain("overflow-x-hidden")
+    expect(rootCls).toContain("px-2")
+    expect(rootCls).toContain("sm:px-4")
+
+    const leftGroup = footerRoot?.firstElementChild
+    const rightGroup = footerRoot?.lastElementChild
+    expect(leftGroup?.getAttribute("class") ?? "").toContain("min-w-0")
+    expect(leftGroup?.getAttribute("class") ?? "").toContain("flex-1")
+    expect(rightGroup?.getAttribute("class") ?? "").toContain("shrink-0")
+  })
 })
