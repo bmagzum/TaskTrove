@@ -12,6 +12,7 @@ import {
 import { EditableDiv } from "@/components/ui/custom/editable-div"
 import { ProjectContextMenu } from "@/components/navigation/project-context-menu"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
+import { useTouchLongPress } from "@/hooks/use-touch-long-press"
 import { useSidebarDragDrop } from "@/hooks/use-sidebar-drag-drop"
 import { DraggableSidebarProject, DropTargetSidebarProject } from "./drag-drop"
 import { SharedBadge } from "@/components/navigation/shared-badge"
@@ -69,6 +70,9 @@ export function DraggableProjectItem({
     isMenuOpen,
     handleMenuOpenChange,
   } = useContextMenuVisibility(isHovered)
+  const longPressHandlers = useTouchLongPress({
+    onLongPress: () => handleMenuOpenChange(true),
+  })
 
   const handleProjectNameChange = (newName: string) => {
     if (newName.trim() && newName !== project.name) {
@@ -84,6 +88,7 @@ export function DraggableProjectItem({
         className="relative group w-full"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        {...longPressHandlers}
       >
         <SidebarMenuButton
           asChild={false}
@@ -116,7 +121,7 @@ export function DraggableProjectItem({
             </SidebarMenuBadge>
           </div>
         </SidebarMenuButton>
-        <div className="absolute right-2 top-1/2 -translate-y-1/2">
+        <div className="absolute right-1 top-1/2 -translate-y-1/2">
           <ProjectContextMenu
             projectId={project.id}
             isVisible={contextMenuVisible}

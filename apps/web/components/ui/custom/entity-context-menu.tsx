@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef } from "react"
+import { useTouchLongPress } from "@/hooks/use-touch-long-press"
 import { useAtomValue } from "jotai"
 import { Button } from "@/components/ui/button"
 import {
@@ -56,6 +57,7 @@ interface EntityContextMenuProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   renderAdditionalMenuItems?: () => React.ReactNode
+  children?: React.ReactNode
 }
 
 export function EntityContextMenu({
@@ -78,6 +80,7 @@ export function EntityContextMenu({
   open,
   onOpenChange,
   renderAdditionalMenuItems,
+  children,
 }: EntityContextMenuProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showColorPicker, setShowColorPicker] = useState(false)
@@ -91,6 +94,9 @@ export function EntityContextMenu({
   // Use controlled or uncontrolled state
   const isOpen = open !== undefined ? open : internalOpen
   const setIsOpen = onOpenChange || setInternalOpen
+  const longPressHandlers = useTouchLongPress({
+    onLongPress: () => setIsOpen(true),
+  })
 
   // Helper to create position info from index and total
   const createPositionInfo = (index: number, total: number) => ({
@@ -243,15 +249,18 @@ export function EntityContextMenu({
 
   return (
     <>
-      <div ref={contextMenuRef}>
+      <div ref={contextMenuRef} {...longPressHandlers} className="flex items-center justify-center">
+        {children}
         <ContextMenuDropdown open={isOpen} onOpenChange={setIsOpen}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="sm"
               className={cn(
-                "h-6 w-6 p-0 transition-opacity flex-shrink-0 cursor-pointer flex items-center justify-center",
-                entityType === "section" ? "text-muted-foreground hover:text-primary" : "",
+                "transition-opacity flex-shrink-0 cursor-pointer flex items-center justify-center",
+                entityType === "section"
+                  ? "h-6 w-6 p-0 text-muted-foreground hover:text-primary"
+                  : "h-5 w-5 p-0",
                 getVisibilityClass(),
               )}
               data-action={entityType !== "section" ? "menu" : undefined}

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/custom/sidebar"
 import { cn } from "@/lib/utils"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
+import { useTouchLongPress } from "@/hooks/use-touch-long-press"
 import { ProjectGroupContextMenu } from "./project-group-context-menu"
 import { DraggableProjectItem } from "./draggable-project-item"
 import { projectTaskCountsAtom } from "@tasktrove/atoms/ui/task-counts"
@@ -61,6 +62,10 @@ export function ProjectGroupItem({ group, projects }: ProjectGroupItemProps) {
     setIsExpanded(!isExpanded)
   }
 
+  const longPressHandlers = useTouchLongPress({
+    onLongPress: () => handleMenuOpenChange(true),
+  })
+
   return (
     <>
       {/* Group header */}
@@ -69,6 +74,7 @@ export function ProjectGroupItem({ group, projects }: ProjectGroupItemProps) {
           className="relative group w-full"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
+          {...longPressHandlers}
         >
           <SidebarMenuButton
             asChild={false}
@@ -105,7 +111,7 @@ export function ProjectGroupItem({ group, projects }: ProjectGroupItemProps) {
           </SidebarMenuButton>
 
           {/* Context menu */}
-          <div className="absolute right-2 top-1/2 -translate-y-1/2">
+          <div className="absolute right-1 top-1/2 -translate-y-1/2">
             <ProjectGroupContextMenu
               groupId={group.id}
               isVisible={contextMenuVisible}

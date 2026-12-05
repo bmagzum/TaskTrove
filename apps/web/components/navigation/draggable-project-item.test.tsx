@@ -1,7 +1,7 @@
 import { DEFAULT_PROJECT_SECTION } from "@tasktrove/types/defaults"
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen } from "@/test-utils"
+import { render, screen, fireEvent } from "@/test-utils"
 import { mockNextNavigation } from "@/test-utils/mock-router"
 import { DraggableProjectItem } from "./draggable-project-item"
 import type { Project } from "@tasktrove/types/core"
@@ -21,11 +21,12 @@ vi.mock("@/components/ui/custom/editable-div", () => ({
   ),
 }))
 
+const mockHandleMenuOpenChange = vi.fn()
 vi.mock("@/hooks/use-context-menu-visibility", () => ({
   useContextMenuVisibility: () => ({
     isVisible: false,
     isMenuOpen: false,
-    handleMenuOpenChange: vi.fn(),
+    handleMenuOpenChange: mockHandleMenuOpenChange,
   }),
 }))
 
@@ -300,6 +301,37 @@ describe("DraggableProjectItem", () => {
       // This test would verify that project items don't support
       // make-child even when cursor is in the middle zone,
       // while group items would support it
+    })
+  })
+
+  describe("Touch long-press context menu", () => {
+    it("opens context menu on 500ms touch hold and cancels on scroll move", () => {
+      vi.useFakeTimers()
+      mockHandleMenuOpenChange.mockClear()
+
+      const { container } = render(<DraggableProjectItem project={mockProject} index={0} />)
+      const row = container.querySelector('[data-slot="sidebar-project-row"]')
+      expect(row).not.toBeNull()
+      if (!row) return
+
+      fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 20 }] })
+      fireEvent.touchMove(row, { touches: [{ clientX: 20, clientY: 40 }] })
+      vi.advanceTimersByTime(500)
+      expect(mockHandleMenuOpenChange).not.toHaveBeenCalledWith(true)
+
+      fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 20 }] })
+      vi.advanceTimersByTime(500)
+      expect(mockHandleMenuOpenChange).toHaveBeenCalledWith(true)
+
+      vi.useRealTimers()
+    })
+
+    it("aligns the context menu wrapper to right-1 matching SidebarMenuBadge", () => {
+      render(<DraggableProjectItem project={mockProject} index={0} />)
+      const menuWrapper = screen.getByTestId("context-menu").parentElement
+      const cls = menuWrapper?.getAttribute("class") ?? ""
+      expect(cls).toContain("right-1")
+      expect(cls.split(/\s+/)).not.toContain("right-2")
     })
   })
 })

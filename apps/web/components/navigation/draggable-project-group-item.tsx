@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/custom/sidebar"
 import { EditableDiv } from "@/components/ui/custom/editable-div"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
+import { useTouchLongPress } from "@/hooks/use-touch-long-press"
 import { useSidebarDragDrop } from "@/hooks/use-sidebar-drag-drop"
 import { ProjectGroupContextMenu } from "./project-group-context-menu"
 import { DraggableProjectItem } from "@/components/navigation/draggable-project-item"
@@ -63,6 +64,9 @@ export function DraggableProjectGroupItem({
     isMenuOpen,
     handleMenuOpenChange,
   } = useContextMenuVisibility(isHovered)
+  const longPressHandlers = useTouchLongPress({
+    onLongPress: () => handleMenuOpenChange(true),
+  })
 
   // Computed values
   const isEditing = editingGroupId === group.id
@@ -122,6 +126,7 @@ export function DraggableProjectGroupItem({
               className="relative group w-full"
               onMouseEnter={() => setIsHovered(true)}
               onMouseLeave={() => setIsHovered(false)}
+              {...longPressHandlers}
             >
               <SidebarMenuButton
                 asChild={false}
@@ -170,7 +175,7 @@ export function DraggableProjectGroupItem({
               </SidebarMenuButton>
 
               {/* Context menu */}
-              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+              <div className="absolute right-1 top-1/2 -translate-y-1/2">
                 <ProjectGroupContextMenu
                   groupId={group.id}
                   isVisible={contextMenuVisible}

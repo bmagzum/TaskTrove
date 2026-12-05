@@ -36,6 +36,7 @@ import { DropTargetItem } from "@/components/ui/drag-drop/drop-target-item"
 import { isSidebarViewDropId } from "@/lib/sidebar-view-drop-logic"
 import { isValidLabelOperation } from "@/lib/label-drag-drop-logic"
 import { useContextMenuVisibility } from "@/hooks/use-context-menu-visibility"
+import { useTouchLongPress } from "@/hooks/use-touch-long-press"
 import { EditableDiv } from "@/components/ui/custom/editable-div"
 import { useSetAtom, useAtom, useAtomValue } from "jotai"
 import { taskCountsAtom, labelTaskCountsAtom } from "@tasktrove/atoms/ui/task-counts"
@@ -361,6 +362,9 @@ function SidebarMenuItemWithContext({
     isMenuOpen,
     handleMenuOpenChange,
   } = useContextMenuVisibility(isHovered)
+  const longPressHandlers = useTouchLongPress({
+    onLongPress: () => handleMenuOpenChange(true),
+  })
 
   return (
     <SidebarMenuItem>
@@ -368,6 +372,7 @@ function SidebarMenuItemWithContext({
         className="relative group w-full"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        {...longPressHandlers}
       >
         <SidebarMenuButton
           asChild={false}
@@ -399,7 +404,7 @@ function SidebarMenuItemWithContext({
             </SidebarMenuBadge>
           </div>
         </SidebarMenuButton>
-        <div className="absolute right-2 top-1/2 -translate-y-1/2">
+        <div className="absolute right-1 top-1/2 -translate-y-1/2">
           {contextMenuType === "project" ? (
             <ProjectContextMenu
               // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Type narrowing requires assertion
